@@ -94,3 +94,62 @@ export function needsConfirmation(item: ReviewItem, decision: Decision): boolean
 export function acceptedText(item: ReviewItem, decision: Decision): string {
   return effectiveEdit(item, decision) ?? item.recommendation?.suggestion ?? '';
 }
+
+// ── Saved decisions ─────────────────────────────────────────────────────────
+
+/** Stable key for one analysis (same job text + resume text → same key). FNV-1a, not a security hash. */
+export function analysisKey(analysis: Pick<Analysis, 'job_text' | 'resume_text'>): string {
+  let hash = 0x811c9dc5;
+  const text = `${analysis.job_text}\u0000${analysis.resume_text}`;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${hash.toString(16).padStart(8, '0')}-${text.length}`;
+}
+
+const STATES: readonly string[] = ['pending', 'accepted', 'rejected'];
+const MAX_EDIT_LENGTH = 2000;
+
+/**
+ * Rebuilds decisions from storage. Anything malformed becomes PENDING, and every saved
+ * "accepted" is re-checked with acceptBlockedReason(), so stored state can never accept
+ * something the rules block (e.g. an unedited Unsupported or an unconfirmed edit).
+ */
+export function restoreDecisions(items: ReviewItem[], saved: unknown): Record<string, Decision> {
+  const result: Record<string, Decision> = {};
+  const source = saved && typeof saved === 'object' ? saved as Record<string, unknown> : {};
+  for (const item of items) {
+    const raw = source[item.key];
+    if (!raw || typeof raw !== 'object') continue;
+    const r = raw as Record<string, unknown>;
+    if (typeof r.state !== 'string' || !STATES.includes(r.state)) continue;
+    const decision: Decision = {
+      state: r.state as Decision['state'],
+      editedText: typeof r.editedText === 'string' ? r.editedText.slice(0, MAX_EDIT_LENGTH) : null,
+      confirmed: r.confirmed === true,
+    };
+    if (decision.state === 'accepted' && acceptBlockedReason(item, decision) !== null) {
+      result[item.key] = { ...decision, state: 'pending', confirmed: false };
+    } else {
+      result[item.key] = decision;
+    }
+  }
+  return result;
+}
+
+export type AcceptedEntry = { key: string; requirement: string; text: string; edited: boolean };
+
+/** Accepted suggestions in posting order, for the summary and copy. */
+export function acceptedEntries(items: ReviewItem[], decisions: Record<string, Decision>): AcceptedEntry[] {
+  return items.flatMap((item) => {
+    const decision = decisions[item.key];
+    if (!decision || decision.state !== 'accepted' || acceptBlockedReason(item, decision) !== null) return [];
+    return [{
+      key: item.key,
+      requirement: item.requirement?.text ?? 'Suggestion',
+      text: acceptedText(item, decision),
+      edited: effectiveEdit(item, decision) !== null,
+    }];
+  });
+}

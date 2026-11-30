@@ -2,9 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { MOCK_SCENARIOS, suggestionsApi, type MockScenario } from '../../services/suggestionsApi';
 import type { Analysis, SuggestionsRequest } from '../../types/analysis';
+import { platform } from '@platform';
+import { AcceptedSummary } from './AcceptedSummary';
 import { RecommendationCard } from './RecommendationCard';
-import { PENDING, buildReviewItems, type Decision } from './reviewLogic';
+import { PENDING, acceptedEntries, analysisKey, buildReviewItems, restoreDecisions, type Decision } from './reviewLogic';
 import './RecommendationReview.css';
+
+/** Saved decisions live under this prefix in platform.sessionStore (cleared by Delete my data). */
+export const DECISIONS_PREFIX = 'matchob.decisions.';
 
 type LoadState =
   | { status: 'idle' }
@@ -34,6 +39,8 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
   const [scenario, setScenario] = useState<MockScenario | undefined>(undefined);
   const [load, setLoad] = useState<LoadState>({ status: 'idle' });
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
+  // Session-store key for this analysis's decisions; null until they've been restored.
+  const [decisionsKey, setDecisionsKey] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
 
   const run = useCallback(async () => {
@@ -41,10 +48,17 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
     const current = new AbortController();
     controller.current = current;
     setLoad({ status: 'loading' });
+    setDecisionsKey(null);
     setDecisions({});
     try {
       const analysis = await suggestionsApi.getSuggestions(request, { signal: current.signal, scenario });
-      if (!current.signal.aborted) setLoad({ status: 'ready', analysis });
+      const key = `${DECISIONS_PREFIX}${analysisKey(analysis)}`;
+      // Restore before showing cards; restoreDecisions re-applies every accept rule.
+      const restored = restoreDecisions(buildReviewItems(analysis), await platform.sessionStore.get(key));
+      if (current.signal.aborted) return;
+      setDecisions(restored);
+      setDecisionsKey(key);
+      setLoad({ status: 'ready', analysis });
     } catch (error) {
       if (current.signal.aborted) return;
       setLoad({ status: 'error', message: error instanceof Error ? error.message : 'Could not load suggestions.' });
@@ -56,7 +70,13 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
     return () => controller.current?.abort();
   }, [isMock, request, run]);
 
+  // Save every change: the extension popup can close at any moment.
+  useEffect(() => {
+    if (decisionsKey) void platform.sessionStore.set(decisionsKey, decisions);
+  }, [decisionsKey, decisions]);
+
   const items = useMemo(() => (load.status === 'ready' ? buildReviewItems(load.analysis) : []), [load]);
+  const accepted = useMemo(() => acceptedEntries(items, decisions), [items, decisions]);
   const counts = useMemo(() => {
     const result = { accepted: 0, rejected: 0, pending: 0 };
     for (const item of items) result[(decisions[item.key] ?? PENDING).state] += 1;
@@ -121,6 +141,7 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
               />
             ))}
           </ul>
+          <AcceptedSummary entries={accepted} />
         </>
       )}
     </section>

@@ -141,3 +141,24 @@
 .rec-decided .button { padding: 7px 12px; font-size: 12px; }
 
 .rec-decided { display: grid; justify-items: start; gap: 8px; }
+
+.rec-accepted {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--glass-gold-border);
+  border-radius: 12px;
+  background: var(--glass-card);
+  font-size: 13px;
+}
+.rec-accepted__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.screen .rec-accepted h3 { margin: 0; font-size: 14px; }
+.rec-accepted h3 span { color: var(--eyebrow); }
+.rec-accepted ul { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.rec-accepted li { display: grid; gap: 4px; justify-items: start; padding-top: 8px; border-top: 1px solid var(--card-line); }
+.rec-accepted__req { color: var(--subtle); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.screen .rec-accepted li p { color: var(--text); font-weight: 600; }
+.rec-accepted .button { padding: 5px 10px; font-size: 12px; }
+.screen .rec-accepted__empty,
+.screen .rec-accepted__note,
+.screen .rec-accepted__status { margin-top: 6px; color: var(--subtle); font-size: 12px; }
+.screen .rec-accepted__status:empty { display: none; }
