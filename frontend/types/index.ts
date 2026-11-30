@@ -19,4 +19,4 @@ export type JobDescription = {
   text: string;
 };
 
-// AI suggestion types live in ./analysis.ts (they follow ai/contracts/).
+// POST /suggestions reply: ./suggestions.ts. Labeled sample format: ./analysis.ts.
