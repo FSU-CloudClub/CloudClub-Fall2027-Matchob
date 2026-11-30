@@ -1,14 +1,7 @@
-import { mockRecommendations } from '../mocks/recommendations';
+import { RecommendationReview } from '../features/suggestions/RecommendationReview';
 
+// TODO(task 3): pass the request built from the resume, job description and
+// supporting context once those screens exist. The mock ignores the request.
 export function RecommendationReviewScreen() {
-  return (
-    <section className="screen">
-      <p className="eyebrow">Sample data</p>
-      <h2>Recommendation review</h2>
-      <p>Future recommendations will appear here. For now, preview mock suggestions:</p>
-      <ul className="sample-list">
-        {mockRecommendations.map((item) => <li key={item.id}>{item.suggestion}</li>)}
-      </ul>
-    </section>
-  );
+  return <RecommendationReview request={null} />;
 }
