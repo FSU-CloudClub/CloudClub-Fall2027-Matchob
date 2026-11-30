@@ -8,7 +8,7 @@ import { LandingScreen } from '../../pages/LandingScreen';
 import { RecommendationReviewScreen } from '../../pages/RecommendationReviewScreen';
 import { ResumeContextScreen } from '../../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../../pages/SupportingContextScreen';
-import { flowSteps } from '../../utils/flow';
+import { flowSteps, stepBlockedReason } from '../../utils/flow';
 import { FlowProvider, useFlow } from '../../utils/flowState';
 import { hasAcceptedPrivacy, subscribePrivacy } from '../../utils/privacy';
 import { PrivacyScreen } from '../privacy/PrivacyScreen';
@@ -53,7 +53,8 @@ function stepsFor(surface: ExtensionSurface, handoff: () => void): Array<{ label
 }
 
 function FlowBody({ surface }: { surface: ExtensionSurface }) {
-  const { step, setStep } = useFlow();
+  const flow = useFlow();
+  const { step, setStep } = flow;
   const [accepted, setAccepted] = useState(hasAcceptedPrivacy);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [panelError, setPanelError] = useState<string | null>(null);
@@ -95,6 +96,7 @@ function FlowBody({ surface }: { surface: ExtensionSurface }) {
   }
 
   const isLast = step === steps.length - 1;
+  const blocked = stepBlockedReason(step, flow);
   const nextIsHandoff = surface === 'popup' && step === AUTOFILL_STEP - 1;
 
   return (
@@ -114,10 +116,11 @@ function FlowBody({ surface }: { surface: ExtensionSurface }) {
                   // Popup: the autofill step lives in the side panel, so go straight there.
                   <Button onClick={() => openInSidePanel(AUTOFILL_STEP)}>Autofill in side panel</Button>
                 ) : !isLast ? (
-                  <Button onClick={() => setStep(step + 1)}>Next</Button>
+                  <Button disabled={blocked !== null} aria-describedby={blocked ? 'nav-blocked' : undefined} onClick={() => setStep(step + 1)}>Next</Button>
                 ) : null}
               </div>
             )}
+            {blocked && step !== 0 && <p id="nav-blocked" className="panel-error">{blocked}</p>}
             {panelError && <p className="panel-error" role="alert">{panelError}</p>}
             <p className="step-label">{steps[step]?.label} · {step + 1} of {steps.length}</p>
             {step === 0 && (

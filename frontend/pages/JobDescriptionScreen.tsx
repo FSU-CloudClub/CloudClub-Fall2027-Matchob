@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { jobTitleError } from '../utils/flow';
 import { LIMITS, useFlow } from '../utils/flowState';
 import './flowInputs.css';
 
@@ -5,6 +7,9 @@ import './flowInputs.css';
 // Replace freely; keep the field limits, which match the backend's validation.
 export function JobDescriptionScreen() {
   const { jobDescription, setJobDescription } = useFlow();
+  // Show the title error once the user has left the field, not before they've typed.
+  const [titleTouched, setTitleTouched] = useState(false);
+  const titleError = titleTouched ? jobTitleError(jobDescription.title) : null;
 
   return (
     <section className="screen flow-input" aria-labelledby="jd-title">
@@ -17,9 +22,14 @@ export function JobDescriptionScreen() {
         <input
           value={jobDescription.title}
           maxLength={LIMITS.title}
+          required
+          aria-invalid={titleError ? true : undefined}
+          aria-describedby={titleError ? 'jd-title-error' : undefined}
           onChange={(event) => setJobDescription({ title: event.target.value })}
+          onBlur={() => setTitleTouched(true)}
           placeholder="Software Engineering Intern"
         />
+        {titleError && <small id="jd-title-error" className="flow-field-error">{titleError}</small>}
       </label>
       <label className="flow-field">
         <span>Company <em>optional</em></span>

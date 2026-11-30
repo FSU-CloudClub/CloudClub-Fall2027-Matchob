@@ -47,6 +47,8 @@ body.web-page { background: var(--page-bg); }
 .web-steps button:hover { background: var(--glass-surface-hover); }
 .web-steps button[aria-current='step'] { background: var(--glass-surface); color: var(--text); font-weight: 650; box-shadow: inset 3px 0 0 var(--eyebrow); }
 .web-steps button:focus-visible { outline: 3px solid var(--eyebrow); outline-offset: 1px; }
+.web-steps button:disabled { opacity: .5; cursor: default; }
+.web-steps button:disabled:hover { background: none; }
 
 .web-main { min-width: 0; }
 .web-main .navigation { margin-top: 8px; }
