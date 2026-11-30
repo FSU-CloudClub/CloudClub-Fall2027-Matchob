@@ -160,8 +160,14 @@ export function FlowProvider({ children }: PropsWithChildren) {
     return () => { for (const unsubscribe of unsubscribers) unsubscribe(); };
   }, []);
 
-  useEffect(() => {
-    platform.localStore.set(DRAFT_KEY, draft);
+  // Only local edits write to storage; values adopted from the other surface are never
+  // written back (otherwise two surfaces with different drafts flip-flop forever). Each
+  // edit merges into the LATEST stored draft, so it can't clobber a field the other
+  // surface just changed.
+  const editDraft = useCallback((apply: (current: Draft) => Draft) => {
+    const next = apply(toDraft(platform.localStore.get(DRAFT_KEY) ?? draft));
+    platform.localStore.set(DRAFT_KEY, next);
+    setDraft(next);
   }, [draft]);
 
   const setStep = useCallback((next: number) => {
@@ -175,11 +181,11 @@ export function FlowProvider({ children }: PropsWithChildren) {
     else platform.localStore.remove(SCENARIO_KEY);
   }, []);
   const setJobDescription = useCallback((patch: Partial<JobDraft>) => {
-    setDraft((current) => ({ ...current, jobDescription: { ...current.jobDescription, ...patch } }));
-  }, []);
+    editDraft((current) => ({ ...current, jobDescription: { ...current.jobDescription, ...patch } }));
+  }, [editDraft]);
   const setSupportingContext = useCallback((value: string) => {
-    setDraft((current) => ({ ...current, supportingContext: value }));
-  }, []);
+    editDraft((current) => ({ ...current, supportingContext: value }));
+  }, [editDraft]);
   const setResume = useCallback((next: ParsedResume | null) => {
     setResumeState(next);
     void writeSessionResume(next);
