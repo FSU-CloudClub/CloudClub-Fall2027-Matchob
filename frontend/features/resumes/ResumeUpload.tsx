@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Button } from '../../components/Button';
 import { uploadResume, type UploadResult } from '../../services/uploadResume';
+import { parseResumeFile, type ParseOutcome } from '../../services/resumeParsing';
+import { useOptionalFlow } from '../../utils/flowState';
 import {
   RESUME_ACCEPT,
   RESUME_FILE_TYPES,
@@ -47,10 +49,11 @@ function validateFile(file: File): ValidationResult {
 }
 
 interface ResumeUploadProps {
-  onUploadComplete?: (result: UploadResult, file: File) => void;
+  onUploadComplete?: (result: UploadResult, file: File, parsed: ParseOutcome) => void;
 }
 
 export function ResumeUpload({ onUploadComplete }: ResumeUploadProps) {
+  const flow = useOptionalFlow();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [state, setUploadState] = useState<UploadState>({ status: 'idle' });
@@ -65,9 +68,18 @@ export function ResumeUpload({ onUploadComplete }: ResumeUploadProps) {
   async function startUpload(file: File, contentType: string) {
     setUploadState({ status: 'uploading', file, contentType });
     try {
-      const result = await uploadResume(file, contentType);
+      // Text extraction runs locally alongside the upload. It never rejects, so a
+      // parsing problem can't fail an upload; it only adds a warning.
+      const [result, parsed] = await Promise.all([
+        uploadResume(file, contentType),
+        parseResumeFile(file, { fileName: file.name, contentType }),
+      ]);
+      if (parsed.ok) {
+        parsed.resume.source.resumeId = result.resumeId;
+        flow?.setResume(parsed.resume);
+      }
       setUploadState({ status: 'success', file });
-      onUploadComplete?.(result, file);
+      onUploadComplete?.(result, file, parsed);
     } catch (error) {
       setUploadState({
         status: 'failure',

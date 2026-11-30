@@ -130,9 +130,12 @@ export function ResumeVault() {
         <button type="button" aria-pressed={view === 'upload'} onClick={() => setView('upload')}>Upload new</button>
       </div>
 
-      {view === 'upload' && <ResumeUpload onUploadComplete={() => {
+      {view === 'upload' && <ResumeUpload onUploadComplete={(_result, file, parsed) => {
         setView('saved');
-        void refresh();
+        // refresh() clears the notice, so show the parse result after it.
+        void refresh().then(() => setNotice(parsed.ok
+          ? `Uploaded ${file.name}. Matchob will use it for suggestions and autofill.`
+          : `Uploaded ${file.name}. ${parsed.message}`));
       }} />}
 
       {view === 'saved' && <>

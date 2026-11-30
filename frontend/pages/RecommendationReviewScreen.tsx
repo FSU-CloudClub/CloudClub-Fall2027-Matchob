@@ -3,16 +3,15 @@ import { RecommendationReview } from '../features/suggestions/RecommendationRevi
 import { buildSuggestionsRequest, useFlow } from '../utils/flowState';
 
 export function RecommendationReviewScreen() {
-  const flow = useFlow();
-  const { jobDescription, supportingContext, resumeText, resumeName } = flow;
+  const { jobDescription, supportingContext, resume } = useFlow();
   // Memoized on the inputs so the review only reloads when they change.
   const request = useMemo(
-    () => buildSuggestionsRequest({ jobDescription, supportingContext, resumeText, resumeName }),
-    [jobDescription, supportingContext, resumeText, resumeName],
+    () => buildSuggestionsRequest({ jobDescription, supportingContext, resume }),
+    [jobDescription, supportingContext, resume],
   );
 
   const missing = [
-    !resumeText && 'choose a resume',
+    !resume && 'choose a resume on the Resume context step',
     !jobDescription.title.trim() && 'add a job title',
     !jobDescription.text.trim() && 'paste the job description',
   ].filter(Boolean);
