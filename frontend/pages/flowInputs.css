@@ -16,3 +16,7 @@
 .flow-field input:focus-visible,
 .flow-field textarea:focus-visible { outline: 3px solid var(--eyebrow); outline-offset: 1px; }
 .flow-field small { justify-self: end; color: var(--subtle); font-size: 11px; }
+.flow-field .flow-field-error { justify-self: start; color: #a43b2f; font-size: 12px; }
+:root[data-theme='dark'] .flow-field .flow-field-error { color: #ffa294; }
+.flow-field input[aria-invalid='true'] { border-color: #a43b2f; }
+:root[data-theme='dark'] .flow-field input[aria-invalid='true'] { border-color: #ffa294; }

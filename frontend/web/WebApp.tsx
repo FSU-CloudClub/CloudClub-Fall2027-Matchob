@@ -11,7 +11,7 @@ import { RecommendationReviewScreen } from '../pages/RecommendationReviewScreen'
 import { ResumeContextScreen } from '../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../pages/SupportingContextScreen';
 import { backendMode } from '../services/config';
-import { flowSteps } from '../utils/flow';
+import { flowSteps, stepBlockedReason } from '../utils/flow';
 import { FlowProvider, useFlow } from '../utils/flowState';
 import { hasAcceptedPrivacy, subscribePrivacy } from '../utils/privacy';
 
@@ -63,8 +63,12 @@ export function WebApp({ authError }: { authError?: string }) {
 }
 
 function WebFlow({ authError }: { authError?: string }) {
-  const { step, setStep } = useFlow();
+  const flow = useFlow();
+  const { step, setStep } = flow;
   const [accepted, setAccepted] = useState(hasAcceptedPrivacy);
+  const blocked = stepBlockedReason(step, flow);
+  // The step list can't jump past a step whose rule isn't met (today: the job title).
+  const firstBlocked = steps.findIndex((_, i) => stepBlockedReason(i, flow) !== null);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const Screen = steps[step]?.Screen ?? LandingScreen;
 
@@ -90,7 +94,13 @@ function WebFlow({ authError }: { authError?: string }) {
             <ol>
               {steps.map((s, i) => (
                 <li key={s.label}>
-                  <button type="button" aria-current={!showPrivacy && i === step ? 'step' : undefined} onClick={() => { setShowPrivacy(false); setStep(i); }}>
+                  <button
+                    type="button"
+                    aria-current={!showPrivacy && i === step ? 'step' : undefined}
+                    disabled={firstBlocked !== -1 && i > firstBlocked}
+                    title={firstBlocked !== -1 && i > firstBlocked ? stepBlockedReason(firstBlocked, flow) ?? undefined : undefined}
+                    onClick={() => { setShowPrivacy(false); setStep(i); }}
+                  >
                     {s.label}
                   </button>
                 </li>
@@ -106,8 +116,13 @@ function WebFlow({ authError }: { authError?: string }) {
                   <Screen />
                   <div className="navigation">
                     {step > 0 ? <Button variant="secondary" onClick={() => setStep(step - 1)}>Back</Button> : <span />}
-                    {step < steps.length - 1 && <Button onClick={() => setStep(step + 1)}>{step === 0 ? 'Get Started' : 'Next'}</Button>}
+                    {step < steps.length - 1 && (
+                      <Button disabled={blocked !== null} aria-describedby={blocked ? 'nav-blocked' : undefined} onClick={() => setStep(step + 1)}>
+                        {step === 0 ? 'Get Started' : 'Next'}
+                      </Button>
+                    )}
                   </div>
+                  {blocked && <p id="nav-blocked" className="panel-error">{blocked}</p>}
                   <p className="step-label">{steps[step]?.label} · {step + 1} of {steps.length}</p>
                 </>
               )}
