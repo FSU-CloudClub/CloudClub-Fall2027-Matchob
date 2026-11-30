@@ -41,10 +41,6 @@
   margin: 26px 0 18px;
 }
 
-.sidepanel .step-label {
-  margin-top: 0;
-}
-
 /* The side panel now runs the whole flow: keep every block at a readable width. */
 @media (min-width: 560px) {
   .sidepanel > * {
