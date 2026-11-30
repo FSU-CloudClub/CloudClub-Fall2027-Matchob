@@ -8,7 +8,7 @@ export function JobDescriptionScreen() {
 
   return (
     <section className="screen flow-input" aria-labelledby="jd-title">
-      <p className="eyebrow">Step 3</p>
+      <p className="eyebrow">The role</p>
       <h2 id="jd-title">Job description</h2>
       <p>Paste the posting you’re applying to. It’s saved on this device until you clear it.</p>
 

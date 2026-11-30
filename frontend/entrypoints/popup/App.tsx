@@ -6,6 +6,7 @@ import { ResumeVault } from '../../features/resumes/ResumeVault';
 import { JobDescriptionScreen } from '../../pages/JobDescriptionScreen';
 import { LandingScreen } from '../../pages/LandingScreen';
 import { RecommendationReviewScreen } from '../../pages/RecommendationReviewScreen';
+import { ResumeContextScreen } from '../../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../../pages/SupportingContextScreen';
 import { flowSteps } from '../../utils/flow';
 import { FlowProvider } from '../../utils/flowState';
@@ -13,9 +14,10 @@ import { FlowProvider } from '../../utils/flowState';
 const popupPages = [
   { label: flowSteps[0], Screen: LandingScreen },
   { label: flowSteps[1], Screen: ResumeVault },
-  { label: flowSteps[2], Screen: JobDescriptionScreen },
-  { label: flowSteps[3], Screen: SupportingContextScreen },
-  { label: flowSteps[4], Screen: RecommendationReviewScreen },
+  { label: flowSteps[2], Screen: ResumeContextScreen },
+  { label: flowSteps[3], Screen: JobDescriptionScreen },
+  { label: flowSteps[4], Screen: SupportingContextScreen },
+  { label: flowSteps[5], Screen: RecommendationReviewScreen },
 ] as const;
 
 export function App() {

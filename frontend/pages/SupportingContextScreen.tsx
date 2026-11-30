@@ -7,7 +7,7 @@ export function SupportingContextScreen() {
 
   return (
     <section className="screen flow-input" aria-labelledby="context-title">
-      <p className="eyebrow">Step 4 · optional</p>
+      <p className="eyebrow">Optional</p>
       <h2 id="context-title">Supporting context</h2>
       <p>Anything true that your resume leaves out, such as a project, a link or what you led. Matchob only suggests what you can back up.</p>
 
