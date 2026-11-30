@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
-import type { Analysis } from '../../types/analysis';
 import { HighlightedExcerpt } from './HighlightedExcerpt';
 import {
   KIND_LABELS,
@@ -16,19 +15,21 @@ import {
 
 type RecommendationCardProps = {
   item: ReviewItem;
-  analysis: Analysis;
+  /** Source texts for highlighting. Only labeled samples have them. */
+  texts?: { resume: string; job: string };
   decision: Decision;
   onChange: (decision: Decision) => void;
 };
 
-export function RecommendationCard({ item, analysis, decision, onChange }: RecommendationCardProps) {
+export function RecommendationCard({ item, texts, decision, onChange }: RecommendationCardProps) {
   const id = useId();
   const [editing, setEditing] = useState(false);
-  const { requirement, recommendation: rec, kind } = item;
+  const { requirement, kind } = item;
   const blocked = acceptBlockedReason(item, decision);
   const showConfirm = needsConfirmation(item, decision);
   const span = requirement?.source_span;
-  const spanValid = span && analysis.job_text.slice(span.start, span.end) === span.text;
+  const spanValid = Boolean(texts && span && texts.job.slice(span.start, span.end) === span.text);
+  const canHighlight = (e: ReviewItem['evidence'][number]) => Boolean(texts) && e.source === 'resume' && evidenceMatches(texts!.resume, e);
 
   function update(patch: Partial<Decision>) {
     onChange({ ...decision, ...patch });
@@ -37,7 +38,7 @@ export function RecommendationCard({ item, analysis, decision, onChange }: Recom
   function startEditing() {
     setEditing(true);
     // Any edit must be re-confirmed, so clear an earlier confirmation.
-    update({ editedText: decision.editedText ?? rec?.suggestion ?? '', confirmed: false });
+    update({ editedText: decision.editedText ?? item.suggestion, confirmed: false });
   }
 
   return (
@@ -46,12 +47,12 @@ export function RecommendationCard({ item, analysis, decision, onChange }: Recom
         <span className={`rec-badge rec-badge--${kind}`}>{KIND_LABELS[kind]}</span>
         {requirement && <span className="rec-priority">{requirement.priority === 'must' ? 'Must have' : 'Nice to have'}</span>}
       </div>
-      <h3 id={`${id}-title`} className="rec-card__title">{requirement?.text ?? 'Suggestion'}</h3>
+      <h3 id={`${id}-title`} className="rec-card__title">{item.title}</h3>
 
-      {spanValid && (
+      {spanValid && texts && span && (
         <details className="rec-source">
           <summary>Where the posting asks for this</summary>
-          <HighlightedExcerpt source={analysis.job_text} start={span.start} end={span.end} />
+          <HighlightedExcerpt source={texts.job} start={span.start} end={span.end} />
         </details>
       )}
 
@@ -60,7 +61,7 @@ export function RecommendationCard({ item, analysis, decision, onChange }: Recom
           {decision.state === 'accepted' ? (
             <p><strong>Accepted{effectiveEdit(item, decision) ? ' (your edit)' : ''}:</strong> {acceptedText(item, decision)}</p>
           ) : (
-            <p><strong>{kind === 'missing' ? 'Dismissed.' : 'Rejected.'}</strong> {rec?.original_bullet ? 'Your original bullet stays as it is.' : ''}</p>
+            <p><strong>{kind === 'missing' ? 'Dismissed.' : 'Rejected.'}</strong> {item.originalBullet ? 'Your original bullet stays as it is.' : ''}</p>
           )}
           <Button variant="secondary" onClick={() => onChange({ ...decision, state: 'pending' })}>Undo</Button>
         </div>
@@ -68,15 +69,15 @@ export function RecommendationCard({ item, analysis, decision, onChange }: Recom
         <>
           {kind === 'missing' ? (
             <>
-              <p className="rec-reason">{rec?.reason || 'Your resume doesn’t mention this requirement.'}</p>
+              <p className="rec-reason">{item.reason || 'Your resume doesn’t mention this requirement.'}</p>
               <p className="rec-hint">Have this experience? Add a note or link on the Supporting context step and run the analysis again.</p>
             </>
-          ) : rec && (
+          ) : (
             <>
-              {rec.original_bullet && (
+              {item.originalBullet && (
                 <div className="rec-field">
                   <span className="rec-field__label">Your resume</span>
-                  <p>{rec.original_bullet}</p>
+                  <p>{item.originalBullet}</p>
                 </div>
               )}
               <div className="rec-field">
@@ -90,22 +91,28 @@ export function RecommendationCard({ item, analysis, decision, onChange }: Recom
                     onChange={(event) => update({ editedText: event.target.value, confirmed: false })}
                   />
                 ) : (
-                  <p className="rec-suggestion">{decision.editedText ?? rec.suggestion}</p>
+                  <p className="rec-suggestion">{decision.editedText ?? (item.suggestion || 'No suggested text was returned.')}</p>
                 )}
               </div>
-              <p className="rec-reason"><span className="rec-field__label">Why</span>{rec.reason}</p>
+              <p className="rec-reason"><span className="rec-field__label">Why</span>{item.reason || 'No reason was given.'}</p>
 
-              {kind === 'supported' && (rec.evidence ?? []).filter((e) => e.source === 'resume').map((e, index) => (
+              {kind === 'unlabeled' && (
+                <p className="rec-hint">Matchob can’t check this against your resume. Accept it only if it’s true.</p>
+              )}
+
+              {kind === 'supported' && item.evidence.filter((e) => e.source === 'resume').map((e, index) => (
                 <div className="rec-field" key={index}>
                   <span className="rec-field__label">Evidence in your resume</span>
-                  <HighlightedExcerpt source={analysis.resume_text} start={e.start} end={e.end} />
+                  {canHighlight(e)
+                    ? <HighlightedExcerpt source={texts!.resume} start={e.start} end={e.end} />
+                    : <p className="excerpt">{e.text}</p>}
                 </div>
               ))}
-              {kind !== 'supported' && (rec.evidence ?? []).map((e, index) => (
+              {kind !== 'supported' && item.evidence.map((e, index) => (
                 <div className="rec-field" key={index}>
                   <span className="rec-field__label">{e.source === 'resume' ? 'Closest line in your resume' : 'From your note'}</span>
-                  {e.source === 'resume' && evidenceMatches(analysis.resume_text, e)
-                    ? <HighlightedExcerpt source={analysis.resume_text} start={e.start} end={e.end} />
+                  {canHighlight(e)
+                    ? <HighlightedExcerpt source={texts!.resume} start={e.start} end={e.end} />
                     : <p className="excerpt">{e.text}</p>}
                 </div>
               ))}
@@ -116,7 +123,7 @@ export function RecommendationCard({ item, analysis, decision, onChange }: Recom
               {showConfirm && (
                 <label className="rec-confirm">
                   <input type="checkbox" checked={decision.confirmed} onChange={(event) => update({ confirmed: event.target.checked })} />
-                  <span>{decision.editedText ? 'My edited text is accurate.' : 'This is accurate. I really did this.'}</span>
+                  <span>{effectiveEdit(item, decision) ? 'My edited text is accurate.' : 'This is accurate. I really did this.'}</span>
                 </label>
               )}
             </>

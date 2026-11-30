@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { MOCK_SCENARIOS, suggestionsApi, type MockScenario } from '../../services/suggestionsApi';
-import { parseAnalysis, type Analysis, type SuggestionsRequest } from '../../types/analysis';
+import { LABELED_SCENARIOS, UNLABELED_SCENARIOS, isMockScenario, suggestionsApi, type MockScenario } from '../../services/suggestionsApi';
+import type { SuggestionsRequest } from '../../types/analysis';
+import { fromStored, toStored, type SuggestionsResult } from '../../types/review';
 import { useFlow } from '../../utils/flowState';
 import { platform } from '@platform';
 import { AcceptedSummary } from './AcceptedSummary';
 import { RecommendationCard } from './RecommendationCard';
-import { PENDING, acceptedEntries, analysisKey, buildReviewItems, hashText, restoreDecisions, type Decision, type ReviewItem } from './reviewLogic';
+import { PENDING, acceptedEntries, buildReviewItems, decisionsKeyFor, hashText, restoreDecisions, type Decision, type ReviewItem } from './reviewLogic';
+import { SampleDataNotice } from './SampleDataNotice';
 import './RecommendationReview.css';
 
 /** Saved decisions live under this prefix in platform.sessionStore (cleared by Delete my data). */
@@ -18,10 +20,12 @@ type LoadState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; analysis: Analysis };
+  | { status: 'ready'; result: SuggestionsResult };
 
 const SCENARIO_LABELS: Record<MockScenario, string> = {
-  full_analysis: 'Full analysis (all four cases)',
+  suggestions: 'Suggestions (like a live reply, no labels)',
+  suggestions_empty: 'No suggestions',
+  full_analysis: 'Full analysis (all four labels)',
   supported: 'Supported only',
   needs_confirmation: 'Needs Confirmation only',
   unsupported: 'Unsupported only',
@@ -41,7 +45,7 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
   const isMock = suggestionsApi.mode === 'mock';
   const flow = useFlow();
   // Shared with the other surface so both show the same sample.
-  const scenario = (MOCK_SCENARIOS as readonly string[]).includes(flow.mockScenario ?? '') ? flow.mockScenario as MockScenario : undefined;
+  const scenario = isMockScenario(flow.mockScenario) ? flow.mockScenario : undefined;
   const [load, setLoad] = useState<LoadState>({ status: 'idle' });
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   // Session-store key for this analysis's decisions; null until they've been restored.
@@ -58,16 +62,16 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
     [isMock, scenario, request],
   );
 
-  const show = useCallback(async (analysis: Analysis, signal: AbortSignal) => {
-    const key = `${DECISIONS_PREFIX}${analysisKey(analysis)}`;
+  const show = useCallback(async (result: SuggestionsResult, signal: AbortSignal) => {
+    const key = `${DECISIONS_PREFIX}${decisionsKeyFor(result, request)}`;
     // Restore before showing cards; restoreDecisions re-applies every accept rule.
-    const restored = restoreDecisions(buildReviewItems(analysis), await platform.sessionStore.get(key));
+    const restored = restoreDecisions(buildReviewItems(result.data), await platform.sessionStore.get(key));
     if (signal.aborted) return;
     synced.current = JSON.stringify(restored);
     setDecisions(restored);
     setDecisionsKey(key);
-    setLoad({ status: 'ready', analysis });
-  }, []);
+    setLoad({ status: 'ready', result });
+  }, [request]);
 
   const run = useCallback(async ({ refresh = false } = {}) => {
     controller.current?.abort();
@@ -77,19 +81,22 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
     setDecisionsKey(null);
     setDecisions({});
     try {
-      // Reuse the analysis another surface (or an earlier visit) already fetched.
-      const stored = refresh ? null : await platform.sessionStore.get<unknown>(analysisStoreKey);
-      let analysis: Analysis | null = null;
-      if (stored) { try { analysis = parseAnalysis(stored); } catch { analysis = null; } }
-      if (!analysis) {
-        analysis = await suggestionsApi.getSuggestions(request, { signal: current.signal, scenario });
+      // Reuse the result another surface (or an earlier visit) already fetched.
+      // fromStored re-checks it; older formats and anything malformed are fetched again.
+      let result = refresh ? null : fromStored(await platform.sessionStore.get<unknown>(analysisStoreKey));
+      if (!result) {
+        result = await suggestionsApi.getSuggestions(request, { signal: current.signal, scenario });
         if (current.signal.aborted) return;
-        // Store it, then drop analyses for older inputs. Never delete the current key:
-        // the other surface may be storing the same analysis at the same moment.
-        await platform.sessionStore.set(analysisStoreKey, analysis);
-        await platform.sessionStore.removeByPrefix(ANALYSIS_PREFIX, analysisStoreKey);
+        // Store it, then drop results for older inputs. Never delete the current key:
+        // the other surface may be storing the same result at the same moment.
+        // Fallback results aren't stored (toStored returns null), so the next visit retries live.
+        const stored = toStored(result);
+        if (stored) {
+          await platform.sessionStore.set(analysisStoreKey, stored);
+          await platform.sessionStore.removeByPrefix(ANALYSIS_PREFIX, analysisStoreKey);
+        }
       }
-      await show(analysis, current.signal);
+      await show(result, current.signal);
     } catch (error) {
       if (current.signal.aborted) return;
       setLoad({ status: 'error', message: error instanceof Error ? error.message : 'Could not load suggestions.' });
@@ -112,7 +119,10 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
     void platform.sessionStore.set(decisionsKey, decisions);
   }, [decisionsKey, decisions]);
 
-  const items = useMemo(() => (load.status === 'ready' ? buildReviewItems(load.analysis) : []), [load]);
+  const items = useMemo(() => (load.status === 'ready' ? buildReviewItems(load.result.data) : []), [load]);
+  const ready = load.status === 'ready' ? load.result : null;
+  const texts = ready?.data.shape === 'labeled' ? { resume: ready.data.analysis.resume_text, job: ready.data.analysis.job_text } : undefined;
+  const isSample = ready ? ready.origin !== 'live' : isMock;
   live.current = { decisionsKey, items };
 
   // Follow decisions made in the other surface (re-checked against the accept rules).
@@ -133,20 +143,34 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
 
   return (
     <section className="screen rec-review" aria-labelledby="rec-review-title" aria-busy={load.status === 'loading'}>
-      <p className="eyebrow">{isMock ? 'Sample data' : 'Suggestions'}</p>
+      <p className="eyebrow">{isSample ? 'Sample data' : 'Suggestions'}</p>
       <h2 id="rec-review-title">Recommendation review</h2>
 
-      {isMock && (
-        <p className="rec-mode-note">Sample mode: these results come from Matchob’s test data. Your resume and job description aren’t sent anywhere.</p>
-      )}
       {isMock && (
         <div className="rec-scenario">
           <label htmlFor="rec-scenario">Sample</label>
           <select id="rec-scenario" value={scenario ?? ''} onChange={(event) => flow.setMockScenario(event.target.value || undefined)}>
-            <option value="">Default</option>
-            {MOCK_SCENARIOS.map((name) => <option key={name} value={name}>{SCENARIO_LABELS[name]}</option>)}
+            <option value="">Default ({SCENARIO_LABELS[suggestionsApi.defaultScenario]})</option>
+            <optgroup label="Like a live reply (no labels)">
+              {UNLABELED_SCENARIOS.map((name) => <option key={name} value={name}>{SCENARIO_LABELS[name]}</option>)}
+            </optgroup>
+            <optgroup label="Labeled samples (sample data)">
+              {LABELED_SCENARIOS.map((name) => <option key={name} value={name}>{SCENARIO_LABELS[name]}</option>)}
+            </optgroup>
+            <optgroup label="States">
+              <option value="error">{SCENARIO_LABELS.error}</option>
+            </optgroup>
           </select>
         </div>
+      )}
+
+      {ready && (
+        <SampleDataNotice
+          origin={ready.origin}
+          shape={ready.data.shape}
+          reason={ready.fallbackReason}
+          onRetry={() => void run({ refresh: true })}
+        />
       )}
 
       {load.status === 'idle' && (
@@ -167,13 +191,15 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
         </div>
       )}
 
-      {load.status === 'ready' && items.length === 0 && (
+      {ready && items.length === 0 && (
         <div className="rec-state">
-          <p>We couldn’t find any requirements in this posting. Try pasting the full job description.</p>
+          <p>{ready.data.shape === 'labeled'
+            ? 'We couldn’t find any requirements in this posting. Try pasting the full job description.'
+            : 'No suggestions came back for this job. Try pasting the full job description, or add supporting context.'}</p>
         </div>
       )}
 
-      {load.status === 'ready' && items.length > 0 && (
+      {ready && items.length > 0 && (
         <>
           <p className="rec-summary" role="status">
             {counts.accepted} accepted · {counts.rejected} rejected · {counts.pending} to review
@@ -183,13 +209,13 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
               <RecommendationCard
                 key={item.key}
                 item={item}
-                analysis={load.analysis}
+                texts={texts}
                 decision={decisions[item.key] ?? PENDING}
                 onChange={(decision) => setDecisions((current) => ({ ...current, [item.key]: decision }))}
               />
             ))}
           </ul>
-          <AcceptedSummary entries={accepted} />
+          <AcceptedSummary entries={accepted} sample={isSample} />
         </>
       )}
     </section>

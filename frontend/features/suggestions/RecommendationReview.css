@@ -24,7 +24,17 @@
 
 .rec-review { margin-bottom: 20px; }
 
-.screen .rec-mode-note { margin-top: 2px; font-size: 12px; color: var(--subtle); }
+/* Sample-data banner: every result that isn't live (mock mode or fallback). */
+.rec-sample {
+  margin: 10px 0 4px;
+  padding: 9px 11px;
+  border: 1px solid var(--rec-confirm);
+  border-radius: 8px;
+  background: var(--rec-confirm-bg);
+}
+.screen .rec-sample p { margin: 0 0 4px; font-size: 12px; color: var(--text); }
+.screen .rec-sample .rec-sample__title { color: var(--rec-confirm); font-size: 13px; font-weight: 700; }
+.rec-sample .button { margin-top: 4px; padding: 6px 11px; font-size: 12px; }
 .rec-scenario { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
 .rec-scenario select {
   flex: 1;
@@ -77,6 +87,7 @@
 .rec-card--supported { border-left-color: var(--rec-supported); }
 .rec-card--needs_confirmation { border-left-color: var(--rec-confirm); }
 .rec-card--unsupported { border-left-color: var(--rec-unsupported); }
+.rec-card--unlabeled { border-left-color: var(--rec-confirm); }
 
 .rec-card__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rec-badge { padding: 3px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
@@ -84,6 +95,7 @@
 .rec-badge--needs_confirmation { color: var(--rec-confirm); background: var(--rec-confirm-bg); }
 .rec-badge--unsupported { color: var(--rec-unsupported); background: var(--rec-unsupported-bg); }
 .rec-badge--missing { color: var(--rec-missing); background: var(--rec-missing-bg); }
+.rec-badge--unlabeled { color: var(--rec-confirm); background: var(--rec-confirm-bg); }
 .rec-priority { color: var(--subtle); font-size: 11px; }
 
 .screen .rec-card__title { margin: 0; font-size: 14px; line-height: 1.35; }
