@@ -84,9 +84,10 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
       if (!analysis) {
         analysis = await suggestionsApi.getSuggestions(request, { signal: current.signal, scenario });
         if (current.signal.aborted) return;
-        // Keep only the analysis for the current inputs.
-        await platform.sessionStore.removeByPrefix(ANALYSIS_PREFIX);
+        // Store it, then drop analyses for older inputs. Never delete the current key:
+        // the other surface may be storing the same analysis at the same moment.
         await platform.sessionStore.set(analysisStoreKey, analysis);
+        await platform.sessionStore.removeByPrefix(ANALYSIS_PREFIX, analysisStoreKey);
       }
       await show(analysis, current.signal);
     } catch (error) {

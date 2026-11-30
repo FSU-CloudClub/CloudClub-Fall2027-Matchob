@@ -14,12 +14,12 @@ const sessionStore: SessionStore = {
   async remove(key) {
     try { sessionStorage.removeItem(key); } catch { /* nothing saved */ }
   },
-  async removeByPrefix(prefix) {
+  async removeByPrefix(prefix, keep) {
     try {
       const keys: string[] = [];
       for (let i = 0; i < sessionStorage.length; i++) {
         const key = sessionStorage.key(i);
-        if (key?.startsWith(prefix)) keys.push(key);
+        if (key?.startsWith(prefix) && key !== keep) keys.push(key);
       }
       for (const key of keys) sessionStorage.removeItem(key);
     } catch { /* nothing saved */ }

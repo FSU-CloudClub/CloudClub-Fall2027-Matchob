@@ -23,8 +23,8 @@ export interface SessionStore {
   get<T>(key: string): Promise<T | null>;
   set(key: string, value: unknown): Promise<void>;
   remove(key: string): Promise<void>;
-  /** Removes every key starting with `prefix`. */
-  removeByPrefix(prefix: string): Promise<void>;
+  /** Removes every key starting with `prefix`, except `keep` if given. */
+  removeByPrefix(prefix: string, keep?: string): Promise<void>;
   /**
    * Calls `onChange` for changes to keys starting with `prefix`. May also report this
    * page's own writes, so listeners must ignore values they already have.

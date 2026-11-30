@@ -25,12 +25,12 @@ const sessionStore: SessionStore = {
     memory.delete(key);
     try { await session()?.remove(key); } catch { /* nothing saved */ }
   },
-  async removeByPrefix(prefix) {
-    for (const key of [...memory.keys()]) if (key.startsWith(prefix)) memory.delete(key);
+  async removeByPrefix(prefix, keep) {
+    for (const key of [...memory.keys()]) if (key.startsWith(prefix) && key !== keep) memory.delete(key);
     const store = session();
     if (!store) return;
     try {
-      const keys = Object.keys(await store.get(null)).filter((k) => k.startsWith(prefix));
+      const keys = Object.keys(await store.get(null)).filter((k) => k.startsWith(prefix) && k !== keep);
       if (keys.length) await store.remove(keys);
     } catch { /* nothing saved */ }
   },
