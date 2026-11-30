@@ -13,7 +13,8 @@
     "build:web": "vite build --config vite.web.config.ts && node scripts/check-output.mjs .output/web && node scripts/check-web-bundle.mjs .output/web",
     "preview:web": "vite preview --config vite.web.config.ts",
     "check": "tsc --noEmit",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "test": "node scripts/run-tests.mjs"
   },
   "dependencies": {
     "dom-accessibility-api": "^0.7.1",
@@ -29,6 +30,7 @@
     "@wxt-dev/module-react": "^1.2.2",
     "typescript": "^5.9.3",
     "vite": "^8.3.4",
+    "vitest": "5.0.5",
     "web-ext": "^10.5.0",
     "wxt": "^0.21.4"
   }
