@@ -27,7 +27,7 @@ export function SampleDataNotice({ origin, shape, reason, onRetry }: SampleDataN
         <p>This is the mock build. These suggestions are Matchob’s test data, and your resume and job description aren’t sent anywhere.</p>
       )}
       {shape === 'labeled' && (
-        <p>Labeled sample: it shows how labels and evidence would look. Real replies have no labels.</p>
+        <p>Labeled sample: it shows how requirements and evidence highlighting would look. Live replies carry the guardrail label but no evidence ranges.</p>
       )}
       {origin === 'fallback' && onRetry && (
         <Button variant="secondary" onClick={onRetry}>Try live again</Button>

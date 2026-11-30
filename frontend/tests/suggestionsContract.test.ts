@@ -10,8 +10,19 @@ const CONTRACT_EXAMPLE = {
   suggestions: [
     {
       id: '1',
-      suggestion: 'Quantify the impact of the API you built, e.g. requests per day or latency saved.',
-      reason: 'The posting asks for experience with high-traffic services.',
+      suggestion: 'Built a Python ETL pipeline that processed 2 million rows a day.',
+      reason: 'The posting asks for data pipeline experience.',
+      guardrail: { status: 'supported', reasons: [], method: 'deterministic-span-check' },
+    },
+    {
+      id: '2',
+      suggestion: 'Led a team of 8 engineers building Kubernetes tooling.',
+      reason: 'The posting asks for leadership.',
+      guardrail: {
+        status: 'unsupported',
+        reasons: ['8 is not in your resume', 'kubernetes is not in your resume'],
+        method: 'deterministic-span-check',
+      },
     },
   ],
 };
@@ -23,6 +34,23 @@ describe('parseSuggestions (api-contracts.md shape)', () => {
 
   it('accepts an empty list', () => {
     expect(parseSuggestions({ suggestions: [] })).toEqual({ suggestions: [] });
+  });
+
+  it('keeps a well-formed backend guardrail label', () => {
+    const guardrail = { status: 'unsupported', reasons: ['kubernetes is not in your resume'], method: 'deterministic-span-check' };
+    expect(parseSuggestions({ suggestions: [{ id: '1', suggestion: 'S', reason: 'R', guardrail }] }))
+      .toEqual({ suggestions: [{ id: '1', suggestion: 'S', reason: 'R', guardrail }] });
+  });
+
+  it.each([
+    ['a status the guardrail never gives', { status: 'verified', reasons: [], method: 'deterministic-span-check' }],
+    ['another method', { status: 'supported', reasons: [], method: 'llm-judge' }],
+    ['no method', { status: 'supported', reasons: [] }],
+    ['non-string reasons', { status: 'supported', reasons: [1], method: 'deterministic-span-check' }],
+    ['a string', 'supported'],
+  ])('drops a malformed guardrail label (%s), so the card stays "Check before accepting"', (_name, guardrail) => {
+    expect(parseSuggestions({ suggestions: [{ id: '1', suggestion: 'S', reason: 'R', guardrail }] }))
+      .toEqual({ suggestions: [{ id: '1', suggestion: 'S', reason: 'R' }] });
   });
 
   it('drops label and evidence fields a model might add, so they are never trusted', () => {

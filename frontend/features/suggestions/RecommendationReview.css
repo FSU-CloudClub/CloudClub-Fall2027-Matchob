@@ -117,6 +117,9 @@
 .screen .rec-card .rec-reason,
 .screen .rec-card .rec-hint { color: var(--muted); }
 .rec-reason .rec-field__label { margin-bottom: 3px; }
+/* The backend guardrail's reasons for a Needs Confirmation or Unsupported label. */
+.rec-checks ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text); }
+.rec-checks li + li { margin-top: 2px; }
 
 .screen .rec-card .excerpt {
   padding: 7px 9px;

@@ -100,6 +100,20 @@ export function RecommendationCard({ item, texts, decision, onChange }: Recommen
                 <p className="rec-hint">Matchob can’t check this against your resume. Accept it only if it’s true.</p>
               )}
 
+              {item.guardrailChecked && kind === 'supported' && (
+                <p className="rec-hint">Matchob checked this against your resume: every number, tool and title in it is there.</p>
+              )}
+              {item.guardrailChecked && kind !== 'supported' && (
+                <div className="rec-field rec-checks">
+                  <span className="rec-field__label">What the guardrail found</span>
+                  {item.guardrailReasons.length > 0 ? (
+                    <ul>{item.guardrailReasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
+                  ) : (
+                    <p>Matchob couldn’t match all of this to your resume.</p>
+                  )}
+                </div>
+              )}
+
               {kind === 'supported' && item.evidence.filter((e) => e.source === 'resume').map((e, index) => (
                 <div className="rec-field" key={index}>
                   <span className="rec-field__label">Evidence in your resume</span>

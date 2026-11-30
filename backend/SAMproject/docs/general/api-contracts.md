@@ -222,7 +222,7 @@ Generates a fresh presigned **download** link for one resume. Use it when a link
 
 ## Suggestions
 
-The frontend parses the resume the user picked for this application into plain text. It then sends that text, the job description and any supporting context here. The backend passes them to a prompt that's set up ahead of time in the Bedrock console, with its model, system prompt, output format and guardrail. It returns the model's JSON unchanged. Nothing is saved.
+The frontend parses the resume the user picked for this application into plain text. It then sends that text, the job description and any supporting context here. The backend passes them to a prompt that's set up ahead of time in the Bedrock console, with its model, system prompt, output format and guardrail. It then runs the deterministic guardrail (`ai/guardrails/classify.py`) on every suggestion and adds a `guardrail` label to it. Apart from that label, it returns the model's JSON unchanged. Nothing is saved.
 
 ### `POST /suggestions`
 
@@ -251,34 +251,68 @@ The limits keep calls fast and cheap. Longer inputs take longer to process, whic
 
 | Status | Returns | Why |
 |---|---|---|
-| `200` | The model's JSON object, unchanged | |
+| `200` | The model's JSON object, with a `guardrail` label added to each suggestion | |
 | `400` | error | Missing, empty, too long or unknown field |
 | `422` | error | The guardrail blocked the input or the output |
 | `502` | error | The model's reply wasn't a JSON object |
 | `503` | error | Bedrock throttled the call, the service is unavailable, or the connection failed. Retry after a few seconds |
 | `504` | error | No answer within the time limit. Safe to retry |
 
-**The response shape is set by the Bedrock prompt, not the backend.** The prompt must return this, because each item is the `Recommendation` type in `frontend/types/index.ts`:
+**The model sets `id`, `suggestion` and `reason`. The backend sets `guardrail`.** The prompt must return `id`, `suggestion` and `reason` for each item. The backend adds `guardrail`. Each item is the `Suggestion` type in `frontend/types/suggestions.ts`:
 
 ```json
 {
   "suggestions": [
     {
       "id": "1",
-      "suggestion": "Quantify the impact of the API you built, e.g. requests per day or latency saved.",
-      "reason": "The posting asks for experience with high-traffic services."
+      "suggestion": "Built a Python ETL pipeline that processed 2 million rows a day.",
+      "reason": "The posting asks for data pipeline experience.",
+      "guardrail": {
+        "status": "supported",
+        "reasons": [],
+        "method": "deterministic-span-check"
+      }
+    },
+    {
+      "id": "2",
+      "suggestion": "Led a team of 8 engineers building Kubernetes tooling.",
+      "reason": "The posting asks for leadership.",
+      "guardrail": {
+        "status": "unsupported",
+        "reasons": ["8 is not in your resume", "kubernetes is not in your resume"],
+        "method": "deterministic-span-check"
+      }
     }
   ]
 }
 ```
 
-| Field | Rules |
-|---|---|
-| `id` | String, unique within the response. The model numbers them `"1"`, `"2"`, ... |
-| `suggestion` | String. The change to make |
-| `reason` | String. Why it fits this job |
+| Field | Set by | Rules |
+|---|---|---|
+| `id` | Model | String, unique within the response. The model numbers them `"1"`, `"2"`, ... |
+| `suggestion` | Model | String. The change to make |
+| `reason` | Model | String. Why it fits this job |
+| `guardrail.status` | Backend | `supported`, `needs_confirmation` or `unsupported` |
+| `guardrail.reasons` | Backend | Strings. Why the status isn't `supported`. Empty when it is |
+| `guardrail.method` | Backend | Always `deterministic-span-check` |
 
-If the prompt's format changes, update this example and the `Recommendation` type in the same PR.
+#### How `guardrail` is decided
+
+The label comes from rules in `ai/guardrails/classify.py`, not from the model. The model never labels its own work: if its reply contains a `guardrail` or `status` key, the backend deletes it before adding its own.
+
+| Status | Meaning | What the extension allows |
+|---|---|---|
+| `supported` | Every number, tool, job title, time unit and result in the suggestion is in `resumeText` | Accept |
+| `needs_confirmation` | Something is only in `supportingContext`, is only in the Skills list, is reworded beyond the resume, or the check itself failed | Accept after the user ticks "This is accurate" |
+| `unsupported` | Something is in neither `resumeText` nor `supportingContext` | No Accept until the user edits it |
+
+Limits to say out loud:
+
+- The check compares against the whole resume, because the prompt's reply doesn't say which bullet a suggestion rewrites. A number from one bullet can back a suggestion about another.
+- It checks facts (numbers, tools, titles, time units, result words), not meaning. A reworded fact or a different result can still pass.
+- If the check crashes on an item, that item is labeled `needs_confirmation`, never `supported`, and the Lambda logs the error type.
+
+If the prompt's format changes, update this example and the `Suggestion` type in the same PR.
 
 **Time limit:** API Gateway ends any request after 29 seconds and returns its own `504` with the body `{ "message": "Endpoint request timed out" }`. The backend stops waiting on Bedrock before that, so it normally sends the `504` itself, as `{ "error": ... }`. Treat a `504` as retryable either way.
 

@@ -20,6 +20,7 @@ Globals:
   Function:
     Layers:
       - !Ref SharedLayer
+      - !Ref GuardrailsLayer
     Runtime: python3.13
     # Inside API Gateway's 29 s limit, above the Bedrock client's 25 s read_timeout.
     Timeout: 28
@@ -39,6 +40,17 @@ Resources:
         - python3.13
     Metadata:
       BuildMethod: python3.13
+
+  # The deterministic guardrail (ai/guardrails + ai/matching/normalize.py), stdlib only.
+  # ai/Makefile copies just those files, so ai/ stays the one copy of the code.
+  GuardrailsLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      ContentUri: ../../../ai
+      CompatibleRuntimes:
+        - python3.13
+    Metadata:
+      BuildMethod: makefile
 
   BedrockApi:
     Type: AWS::Serverless::Api

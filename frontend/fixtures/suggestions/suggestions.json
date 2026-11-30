@@ -3,22 +3,50 @@
     {
       "id": "1",
       "suggestion": "Cut 5 hours of manual work a week for a campus office by writing Python scripts to clean survey data.",
-      "reason": "The posting asks for experience writing Python scripts to automate data work. Leading with the result makes that easy to spot."
+      "reason": "The posting asks for experience writing Python scripts to automate data work. Leading with the result makes that easy to spot.",
+      "guardrail": {
+        "status": "supported",
+        "reasons": [],
+        "method": "deterministic-span-check"
+      }
     },
     {
       "id": "2",
       "suggestion": "Led the migration of weekly reports from Excel to SQL.",
-      "reason": "The posting lists leading a data migration project as a nice-to-have."
+      "reason": "The posting lists leading a data migration project as a nice-to-have.",
+      "guardrail": {
+        "status": "needs_confirmation",
+        "reasons": [
+          "Your resume doesn't say 'led'",
+          "Your resume says you helped; this drops that"
+        ],
+        "method": "deterministic-span-check"
+      }
     },
     {
       "id": "3",
       "suggestion": "Set up automated deployments to Kubernetes with GitHub Actions so every merge to main goes live after tests pass.",
-      "reason": "The posting asks for experience deploying containerized applications on Kubernetes."
+      "reason": "The posting asks for experience deploying containerized applications on Kubernetes.",
+      "guardrail": {
+        "status": "unsupported",
+        "reasons": [
+          "kubernetes is not in your resume"
+        ],
+        "method": "deterministic-span-check"
+      }
     },
     {
       "id": "4",
       "suggestion": "Add a Skills line for any infrastructure-as-code tools you have used, such as Terraform.",
-      "reason": "Terraform is listed as a nice-to-have."
+      "reason": "Terraform is listed as a nice-to-have.",
+      "guardrail": {
+        "status": "unsupported",
+        "reasons": [
+          "terraform is not in your resume",
+          "Most of this wording isn't in your resume"
+        ],
+        "method": "deterministic-span-check"
+      }
     }
   ]
 }

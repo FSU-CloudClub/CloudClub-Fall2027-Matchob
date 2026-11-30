@@ -15,8 +15,8 @@ Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo
 
 | Feature | Status | Verified how |
 | --- | --- | --- |
-| Suggestions client | Done, on the **settled contract** `{ suggestions: [{ id, suggestion, reason }] }` (no labels; §7). Mock by default; `WXT_SUGGESTIONS_MODE=api` calls `POST /suggestions` and falls back to sample data, clearly marked, if it fails | `npm test` (contract, fallback) |
-| Recommendation review | Done: works with **no label** (every suggestion needs the "accurate" box; §7). Labeled samples keep the four labels, highlighted evidence and the Unsupported rule. Accept/edit/reject; loading/empty/error states; a "Sample data" notice on every result that isn't live | `npm test` (rules, rendering) + browser suites |
+| Suggestions client | Done, on the **settled contract** `{ suggestions: [{ id, suggestion, reason, guardrail }] }` (`guardrail` is the backend's deterministic label; §7). Mock by default; `WXT_SUGGESTIONS_MODE=api` calls `POST /suggestions` and falls back to sample data, clearly marked, if it fails | `npm test` (contract, fallback) |
+| Recommendation review | Done: live cards show the backend guardrail's label (Supported / Needs Confirmation / Unsupported) and its reasons. A reply with no label (an older backend) still works: every suggestion needs the "accurate" box (§7). Labeled samples keep the four labels, highlighted evidence and the Unsupported rule. Accept/edit/reject; loading/empty/error states; a "Sample data" notice on every result that isn't live | `npm test` (rules, rendering) + browser suites |
 | **Saved decisions + Accepted suggestions summary** | Done. Decisions survive the popup closing; summary with Copy / Copy all. Saved state is re-checked against the rules | Logic checks (bypass attempts) + web and real-extension runs |
 | Job description + supporting context inputs | **Minimal stubs** (owner: Nalo) | Browser checks |
 | Parser hookup + Resume context | Done (Data team's parser in the browser) | `data/fixtures/*.pdf` in browser and real extension |
@@ -118,7 +118,7 @@ Overrides: `WXT_BACKEND_MODE` covers resumes and profile, `WXT_SUGGESTIONS_MODE`
 
 | Value | Shows |
 | --- | --- |
-| `suggestions` (default) | What a live reply looks like: no labels, so every card says **Check before accepting** and needs the "accurate" box |
+| `suggestions` (default) | What a live reply looks like, with real guardrail labels: one Supported, one Needs Confirmation, two Unsupported, each with its reasons |
 | `full_analysis` | Labeled sample: Supported (highlighted evidence), Needs Confirmation, Unsupported (blocked as written), Missing |
 | `supported`, `needs_confirmation`, `unsupported`, `missing`, `empty`, `suggestions_empty` | One case each |
 | `error` | The error state |
@@ -134,7 +134,7 @@ $env:WXT_MOCK_SCENARIO='full_analysis'; npm run build:mock; Remove-Item Env:WXT_
 WXT_MOCK_SCENARIO=full_analysis
 ```
 
-**Verified:** both the shell variable and `.env.mock.local` change the value built into `.output/chrome-mv3-mock`, and with neither set the default is `suggestions`. The **Sample** picker on the review screen switches at any time without a rebuild. A picked sample is remembered (and shared with the other surface) and overrides the variable until you choose **Default** again. Every sample, labeled or not, shows the "Sample data" notice, and labeled samples add "Labeled sample: … Real replies have no labels."
+**Verified:** both the shell variable and `.env.mock.local` change the value built into `.output/chrome-mv3-mock`, and with neither set the default is `suggestions`. The **Sample** picker on the review screen switches at any time without a rebuild. A picked sample is remembered (and shared with the other surface) and overrides the variable until you choose **Default** again. Every sample, labeled or not, shows the "Sample data" notice, and labeled samples add "Labeled sample: … Live replies carry the guardrail label but no evidence ranges."
 
 ## 4. Web app
 
@@ -282,7 +282,7 @@ flowchart LR
 
 **Contract (settled):** `POST /suggestions` returns `{ "suggestions": [{ "id": "1", "suggestion": "...", "reason": "..." }] }`, per [`api-contracts.md`](backend/SAMproject/docs/general/api-contracts.md). **Verified against the backend handler:** `bedrock-pipeline/app.py` returns the model's JSON unchanged and doesn't check the shape, so [`parseSuggestions()`](frontend/types/suggestions.ts) is the only check. It rejects a non-object, a missing array, non-string fields, and blank or repeated ids; it accepts a numeric id as a string; it **drops any other field**, including label- or evidence-like ones, so the app never trusts a label from a live reply. `ai/contracts/analysis.schema.json` is stale and not connected to the API; [`types/analysis.ts`](frontend/types/analysis.ts) now only describes the AI team's labeled sample files.
 
-**No label means "check before accepting".** A real reply says nothing about whether the resume supports a suggestion, and the app has no evidence to check. So every unlabeled suggestion follows the Needs Confirmation rule: **Accept stays disabled until the user ticks "This is accurate. I really did this."** We chose this over treating unlabeled suggestions as Supported, because a missing label must never lower the safety bar: a model can overstate ("Led" for "Helped") or add a skill that isn't there. The sample `suggestions.json` includes both on purpose. An edit still needs the box, and an empty suggestion can't be accepted without the user's own text. Unlabeled cards have no requirement heading, no evidence and no highlighting; they show "Suggestion N", the suggestion, the reason and a reminder that Matchob can't check it.
+**Live labels come from the backend guardrail, not the model.** The backend runs `ai/guardrails/classify.py` (`classify_live`) on every suggestion and adds `guardrail: { status, reasons, method }` (`api-contracts.md`). The card shows that label and, for Needs Confirmation or Unsupported, the reasons ("kubernetes is not in your resume"). Supported can be accepted directly. Needs Confirmation needs the "This is accurate" box. Unsupported can't be accepted until the user edits it, and the edit needs the box. `parseSuggestions()` keeps a `guardrail` only when it has the exact shape (a known status, string reasons, `method: "deterministic-span-check"`); anything else is dropped. **No label means "check before accepting".** A reply without `guardrail` (a backend deployed before it) says nothing about whether the resume supports a suggestion. So every unlabeled suggestion follows the Needs Confirmation rule: **Accept stays disabled until the user ticks "This is accurate. I really did this."** We chose this over treating unlabeled suggestions as Supported, because a missing label must never lower the safety bar: a model can overstate ("Led" for "Helped") or add a skill that isn't there. The sample `suggestions.json` includes both on purpose. An edit still needs the box, and an empty suggestion can't be accepted without the user's own text. Live cards have no requirement heading, no evidence and no highlighting; they show "Suggestion N", the suggestion, the reason and the label.
 
 **Labeled samples** (`ai/fixtures/mock_responses/`, AI team) keep today's rules: Supported with highlighted evidence, Needs Confirmation, Unsupported (can't be accepted as written), Missing, and "unverifiable evidence becomes Needs Confirmation". Labels are only ever read from these bundled samples.
 
@@ -305,7 +305,7 @@ Priority: **P0** = needed to demo against a real backend; **P1** = needed before
 | **Create profile** | `POST /profile` (exists) | `{firstname, lastname, email, phoneNumber, age (13–120, int), year (freshman…graduate), major, websites? (http/https list)}` → 201; 409 if exists | Token | **UI built** (Create profile screen) | P0 | **`age` removal pending (backend).** The form keeps asking for it, with a note, until `POST /profile` stops requiring it. The frontend never sends a default age. Then remove the field and its check in `profileValidation.ts` |
 | Update profile | `PUT /profile` (exists) | partial fields → profile | Token | Client only (no edit screen) | P2 | — |
 | Delete my data | `DELETE /profile` (exists) | → `{message}`; 404 = nothing | Token | Used; returns to Create profile | P1 | Known gap: if S3 cleanup fails after the profile is deleted, files remain and a retry returns 404 |
-| Suggestions | `POST /suggestions` (exists) | `{resumeText, jobDescription:{title, company?, text}, supportingContext?}` → `{suggestions:[{id, suggestion, reason}]}` (**settled**, `api-contracts.md`; no labels) | Token | Mock; api mode validates the reply and falls back to marked sample data on failure | P0 | **Bedrock config pending:** deploy `PromptArn`, `BedrockModelResourceArns`, `GuardrailId`, `GuardrailVersion` (empty in `samconfig.toml`). Until then real calls fail. Make the console prompt return exactly the contract shape |
+| Suggestions | `POST /suggestions` (exists) | `{resumeText, jobDescription:{title, company?, text}, supportingContext?}` → `{suggestions:[{id, suggestion, reason, guardrail}]}` (**settled**, `api-contracts.md`; `guardrail` set by the backend) | Token | Mock; api mode validates the reply and falls back to marked sample data on failure | P0 | **Bedrock config pending:** deploy `PromptArn`, `BedrockModelResourceArns`, `GuardrailId`, `GuardrailVersion` (empty in `samconfig.toml`). Until then real calls fail. Make the console prompt return exactly the contract shape |
 | Structured resume | **PROPOSED:** profile's `structuredJsonResume` (exists, always null) | — | Token | Parsed in browser only | P2 | Decide where structured resume data lives |
 
 ### Extension ID (for the Cognito callback)
@@ -372,7 +372,7 @@ Setup: `npm run build:mock`, load `.output/chrome-mv3-mock/`, serve `demo-site/`
 6. Click **Open in side panel** in the popup header. The side panel opens on **Job description**, with the posting you pasted.
 7. Carry on in the side panel. **Next → Supporting context:** add a note.
 8. **Next → Review.** Point out the **"Sample data, live suggestions unavailable"** notice.
-   - **Live-shaped sample (default):** each card says **Check before accepting**. Accept is disabled until you tick "accurate". Suggestion 2 says "Led" where the resume says "Helped": reject it, or edit it back and tick the box. That's why every unlabeled suggestion needs the box.
+   - **Live-shaped sample (default):** card 1 is **Supported** and can be accepted directly. Card 2 is **Needs Confirmation**: it says "Led" where the resume says "Helped", and the card lists both reasons. Cards 3 and 4 are **Unsupported** (Kubernetes and Terraform aren't in the resume): Accept stays disabled until you edit them.
    - **Labeled sample:** pick **Full analysis** in the Sample picker (or build with `WXT_MOCK_SCENARIO=full_analysis`, §3):
      - Supported: shows the highlighted evidence; accept it.
      - Needs Confirmation: tick "accurate", then accept.
@@ -398,7 +398,7 @@ Run steps 1–5, 7, 8 and 12 from the extension script. Step 5: Next stays disab
 ## 10. Integration notes for other teams
 
 ### AI (Noah, Duy, Javier)
-- **The API reply has no labels** (`{suggestions:[{id, suggestion, reason}]}`, `api-contracts.md`). The frontend treats every unlabeled suggestion as needing confirmation (§7). `ai/contracts/analysis.schema.json` isn't connected to the API.
+- **The API reply carries one guardrail label per suggestion** (`{suggestions:[{id, suggestion, reason, guardrail}]}`, `api-contracts.md`) but no requirements or evidence ranges. A reply without `guardrail` is treated as needing confirmation (§7). `ai/contracts/analysis.schema.json` isn't connected to the API.
 - [`types/analysis.ts`](frontend/types/analysis.ts) still reads your labeled samples in `ai/fixtures/mock_responses/` for the demo's label states. If you change those files, run `npm test` in `frontend/`.
 - Review rules for labeled samples ([`reviewLogic.ts`](frontend/features/suggestions/reviewLogic.ts)). *Please confirm these:*
   - Missing = `match: "missing"`.
@@ -450,7 +450,7 @@ Dependencies added on this branch, each pinned to a version that was already pre
 - **Age field (backend, Carter/Tommy):** decided: it goes. **Removal pending in the backend.** Until `POST /profile` stops requiring it, the form asks for it with a note and never sends a default.
 - **Sign-in:** Cognito Hosted UI with `chrome.identity` for the extension (no new packages, per `INTEGRATION_NEXT_STEPS.md`) or Amplify? The web stub uses a Hosted UI redirect. Callback URLs to register: `https://dgdmadlibgpinhfhppjdfgjgjpbiodpc.chromiumapp.org/` and `http://localhost:5175/` (§8). (Carter)
 - **CORS:** Carter is adding it. Which web origins will the web app be served from? `http://localhost:5175` for dev. (Carter)
-- ~~`/suggestions` response shape~~ **Settled:** `api-contracts.md`, `{suggestions:[{id, suggestion, reason}]}`, no labels (§7). Still pending: the Bedrock config deploy (Carter).
+- ~~`/suggestions` response shape~~ **Settled:** `api-contracts.md`, `{suggestions:[{id, suggestion, reason, guardrail}]}` (§7). Still pending: the Bedrock config deploy (Carter).
 - **Web hosting:** S3 + CloudFront or Amplify Hosting? (Carter)
 - **Data team's resume JSON**, and where it's stored (`structuredJsonResume`?).
 - **Privacy notice wording:** team review before real users.

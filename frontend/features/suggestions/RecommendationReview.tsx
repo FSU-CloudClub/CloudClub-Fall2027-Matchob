@@ -23,7 +23,7 @@ type LoadState =
   | { status: 'ready'; result: SuggestionsResult };
 
 const SCENARIO_LABELS: Record<MockScenario, string> = {
-  suggestions: 'Suggestions (like a live reply, no labels)',
+  suggestions: 'Suggestions (like a live reply, guardrail labels)',
   suggestions_empty: 'No suggestions',
   full_analysis: 'Full analysis (all four labels)',
   supported: 'Supported only',
@@ -151,7 +151,7 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
           <label htmlFor="rec-scenario">Sample</label>
           <select id="rec-scenario" value={scenario ?? ''} onChange={(event) => flow.setMockScenario(event.target.value || undefined)}>
             <option value="">Default ({SCENARIO_LABELS[suggestionsApi.defaultScenario]})</option>
-            <optgroup label="Like a live reply (no labels)">
+            <optgroup label="Like a live reply">
               {UNLABELED_SCENARIOS.map((name) => <option key={name} value={name}>{SCENARIO_LABELS[name]}</option>)}
             </optgroup>
             <optgroup label="Labeled samples (sample data)">

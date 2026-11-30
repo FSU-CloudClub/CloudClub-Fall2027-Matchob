@@ -95,7 +95,7 @@ def _stems(text: str) -> set[str]:
     return {w[:5] for w in words if len(w) > 1 and re.search(r"[^\W\d_]", w) and w not in STOPWORDS}
 
 
-def classify(suggestion: str, resume: str, evidence: str = "") -> dict:
+def classify(suggestion: str, resume: str, evidence: str = "", rewrites: str | None = None) -> dict:
     """Return a preliminary rule label; resume and user-note text are data, never instructions.
 
     Guarantees: an empty suggestion is unsupported; every number, tool, title and time unit in
@@ -106,6 +106,10 @@ def classify(suggestion: str, resume: str, evidence: str = "") -> dict:
     Does not guarantee meaning: a reworded fact, or a different result, can still pass. It also
     does not produce the frontend's evidence-span contract. The caller decides what the source
     is; see check_recommendation for the safe way to build it.
+
+    rewrites is the resume line this suggestion rewrites, when the caller knows it. The "helped"
+    check then looks only there, because a "Helped" on another bullet says nothing about this
+    one. None (the default) means the resume is that line; see classify_live.
     """
     used = clean(_used_text(resume))  # before clean() joins the lines into one
     suggestion, resume, evidence = clean(suggestion), clean(resume), clean(evidence)
@@ -164,7 +168,8 @@ def classify(suggestion: str, resume: str, evidence: str = "") -> dict:
         confirm.append(f"Your resume doesn't say '{word}'")
 
     # "Helped migrate" -> "Migrated" quietly claims the whole job.
-    if len(find_help_words(resume)) > len(find_help_words(suggestion)):
+    help_source = resume if rewrites is None else clean(rewrites)
+    if len(find_help_words(help_source)) > len(find_help_words(suggestion)):
         confirm.append("Your resume says you helped; this drops that")
 
     new_titles = find_titles(suggestion) - find_titles(resume)
@@ -228,6 +233,30 @@ def classify(suggestion: str, resume: str, evidence: str = "") -> dict:
 
     status = "unsupported" if unsupported else "needs_confirmation" if confirm else "supported"
     return {"status": status, "reasons": unsupported + confirm}
+
+
+def closest_line(suggestion: str, resume: str) -> str:
+    """The resume line a suggestion most likely rewrites: the one sharing the most content words
+    with it, if it shares at least two and at least a third of the suggestion's. '' when none does,
+    as for advice like "Add a Skills line for Terraform" that rewrites no line."""
+    wanted = _stems(suggestion)
+    best, best_score = "", 0
+    for line in resume.splitlines():
+        score = len(wanted & _stems(line))
+        if score > best_score:
+            best, best_score = line, score
+    return best if best_score >= 2 and best_score * 3 >= len(wanted) else ""
+
+
+def classify_live(suggestion: str, resume: str, evidence: str = "") -> dict:
+    """Label one item of the live POST /suggestions reply ({id, suggestion, reason}), which does
+    not say which bullet it rewrites. Facts (numbers, tools, titles, time units, results) are
+    checked against the whole resume. The "helped" check uses only closest_line(): on the whole
+    resume, one "Helped" anywhere would flag every suggestion.
+    ponytail: a fact from another bullet can still back this one; check_recommendation's
+    narrowed source avoids that once the prompt returns original_bullet.
+    """
+    return classify(suggestion, resume, evidence, rewrites=closest_line(suggestion, resume))
 
 
 # ponytail: whole lines stand in for whole bullets, so a bullet wrapped onto an earlier line loses

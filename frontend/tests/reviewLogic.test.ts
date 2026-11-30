@@ -24,8 +24,40 @@ const unlabeled = (suggestions: { id: string; suggestion: string; reason: string
 
 const decision = (patch: Partial<Decision>): Decision => ({ ...PENDING, ...patch });
 
-describe('no-label review path', () => {
+// The same reply from a backend deployed before the guardrail: no `guardrail` on any item.
+const liveShapeNoLabels = { suggestions: liveShape.suggestions.map(({ guardrail: _label, ...rest }) => rest) };
+
+describe('guardrail-labeled live reply', () => {
   const items = buildReviewItems(parseFixture(liveShape));
+
+  it('uses the backend label for each card, with its reasons', () => {
+    expect(items.map((i) => i.kind)).toEqual(['supported', 'needs_confirmation', 'unsupported', 'unsupported']);
+    expect(items.every((i) => i.guardrailChecked)).toBe(true);
+    expect(items[0]!.guardrailReasons).toEqual([]);
+    expect(items[2]!.guardrailReasons).toContain('kubernetes is not in your resume');
+  });
+
+  it('applies the label rules: Supported accepts, Needs Confirmation needs the box, Unsupported needs an edit', () => {
+    const [supported, needs, unsupported] = items;
+    expect(acceptBlockedReason(supported!, PENDING)).toBeNull();
+    expect(needsConfirmation(supported!, PENDING)).toBe(false);
+    expect(acceptBlockedReason(needs!, PENDING)).toMatch(/Confirm this is accurate/);
+    expect(acceptBlockedReason(needs!, decision({ confirmed: true }))).toBeNull();
+    expect(acceptBlockedReason(unsupported!, decision({ confirmed: true }))).toMatch(/can’t be accepted/);
+    expect(acceptBlockedReason(unsupported!, decision({ editedText: 'Set up deployments with GitHub Actions.', confirmed: true }))).toBeNull();
+  });
+
+  it('never shows an empty suggestion as Supported', () => {
+    const [item] = buildReviewItems({ shape: 'unlabeled', response: { suggestions: [
+      { id: '1', suggestion: ' ', reason: '', guardrail: { status: 'supported', reasons: [], method: 'deterministic-span-check' } },
+    ] } });
+    expect(item!.kind).toBe('unlabeled');
+    expect(item!.guardrailChecked).toBe(false);
+  });
+});
+
+describe('no-label review path (backend without the guardrail)', () => {
+  const items = buildReviewItems(parseFixture(liveShapeNoLabels));
 
   it('makes one "Check before accepting" card per suggestion, in order, with no evidence', () => {
     expect(items.map((i) => i.key)).toEqual(['s-1', 's-2', 's-3', 's-4']);

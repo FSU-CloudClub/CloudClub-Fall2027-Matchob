@@ -1,6 +1,7 @@
 // Types for the LABELED sample format (ai/fixtures/mock_responses/*.json, owned by the
-// AI team). This is NOT what POST /suggestions returns. Real replies have no labels;
-// see ./suggestions.ts. ai/contracts/analysis.schema.json is not connected to the API.
+// AI team). This is NOT what POST /suggestions returns. Real replies carry only a guardrail
+// label per suggestion, with no requirements or evidence; see ./suggestions.ts.
+// ai/contracts/analysis.schema.json is not connected to the API.
 // The app uses this format only to show labeled sample data in mock mode.
 
 export type RequirementCategory = 'skill' | 'tool' | 'experience' | 'responsibility';

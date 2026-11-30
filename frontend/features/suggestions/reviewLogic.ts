@@ -1,13 +1,15 @@
 import type { Analysis, Evidence, Recommendation, Requirement, SuggestionsRequest } from '../../types/analysis';
 import type { ReviewData, SuggestionsResult } from '../../types/review';
+import type { Suggestion } from '../../types/suggestions';
 
 // Review rules, kept apart from the UI so they're easy to test.
 // Principle: Matchob must never add experience the resume doesn't support.
 //
-// Real /suggestions replies have no label (api-contracts.md), so those cards are kind
-// 'unlabeled'. Matchob can't tell whether the resume supports them, so they follow the
-// Needs Confirmation rule: Accept requires the "this is accurate" box. A missing label
-// never lowers the bar. The four labeled kinds only come from the AI team's samples.
+// Live /suggestions replies carry the backend guardrail's label (api-contracts.md):
+// supported, needs_confirmation or unsupported, from deterministic rules, not the model.
+// A reply without a label (an older backend, or a malformed label) gives kind 'unlabeled',
+// which follows the Needs Confirmation rule: Accept requires the "this is accurate" box.
+// A missing label never lowers the bar. The 'missing' kind only comes from the AI team's samples.
 
 export type CardKind = 'supported' | 'needs_confirmation' | 'unsupported' | 'missing' | 'unlabeled';
 
@@ -45,6 +47,10 @@ export type ReviewItem = {
   evidence: Evidence[];
   /** False when a resume evidence range doesn't point at its quoted text. */
   evidenceVerified: boolean;
+  /** True when the label came from the backend guardrail (live-shaped replies). */
+  guardrailChecked: boolean;
+  /** The guardrail's reasons for its label; [] for supported or labeled samples. */
+  guardrailReasons: string[];
 };
 
 /** True when resume_text.slice(start, end) equals the quoted text. */
@@ -82,6 +88,8 @@ function buildLabeledItems(analysis: Analysis): ReviewItem[] {
       originalBullet: recommendation?.original_bullet ?? '',
       evidence,
       evidenceVerified,
+      guardrailChecked: false,
+      guardrailReasons: [],
     };
   };
   const known = new Set(analysis.requirements.map((r) => r.id));
@@ -93,20 +101,32 @@ function buildLabeledItems(analysis: Analysis): ReviewItem[] {
   ];
 }
 
-/** Review cards for either a contract-shaped reply (no labels) or a labeled sample. */
+/** Card kind for a contract-shaped suggestion: the guardrail's label, or 'unlabeled'. */
+export function liveKind(suggestion: Suggestion): CardKind {
+  // An empty suggestion has nothing to accept, whatever the label says.
+  if (!suggestion.guardrail || !suggestion.suggestion.trim()) return 'unlabeled';
+  return suggestion.guardrail.status;
+}
+
+/** Review cards for either a contract-shaped reply (guardrail labels) or a labeled sample. */
 export function buildReviewItems(data: ReviewData): ReviewItem[] {
   if (data.shape === 'labeled') return buildLabeledItems(data.analysis);
-  return data.response.suggestions.map((s, i): ReviewItem => ({
-    key: `s-${s.id}`,
-    title: `Suggestion ${i + 1}`,
-    requirement: null,
-    kind: 'unlabeled',
-    suggestion: s.suggestion,
-    reason: s.reason,
-    originalBullet: '',
-    evidence: [],
-    evidenceVerified: true, // Nothing is claimed, so nothing can fail to match.
-  }));
+  return data.response.suggestions.map((s, i): ReviewItem => {
+    const kind = liveKind(s);
+    return {
+      key: `s-${s.id}`,
+      title: `Suggestion ${i + 1}`,
+      requirement: null,
+      kind,
+      suggestion: s.suggestion,
+      reason: s.reason,
+      originalBullet: '',
+      evidence: [],
+      evidenceVerified: true, // No evidence ranges are claimed, so none can fail to match.
+      guardrailChecked: kind !== 'unlabeled',
+      guardrailReasons: kind !== 'unlabeled' ? s.guardrail?.reasons ?? [] : [],
+    };
+  });
 }
 
 /** The user's edit, if it is non-empty and different from the AI suggestion. */

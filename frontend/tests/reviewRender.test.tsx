@@ -14,8 +14,36 @@ const card = (item: ReviewItem, texts?: { resume: string; job: string }, decisio
 // The Accept button is the first <button> in the actions row.
 const acceptButton = (html: string) => /<button[^>]*>Accept<\/button>/.exec(html)?.[0] ?? '';
 
+describe('review card with a guardrail label', () => {
+  const [supported, needs, unsupported] = buildReviewItems(parseFixture(liveShape));
+
+  it('Supported: badge, the check note, and Accept enabled with no box', () => {
+    const html = card(supported!);
+    expect(html).toContain('rec-badge--supported');
+    expect(html).toContain('Matchob checked this against your resume');
+    expect(html).not.toContain('type="checkbox"');
+    expect(acceptButton(html)).not.toContain('disabled');
+  });
+
+  it('Needs Confirmation: lists the reasons and needs the box', () => {
+    const html = card(needs!);
+    expect(html).toContain('What the guardrail found');
+    expect(html).toContain('Your resume says you helped; this drops that');
+    expect(html).toContain('type="checkbox"');
+    expect(acceptButton(html)).toContain('disabled');
+  });
+
+  it('Unsupported: lists the reasons and blocks Accept', () => {
+    const html = card(unsupported!);
+    expect(html).toContain('rec-badge--unsupported');
+    expect(html).toContain('kubernetes is not in your resume');
+    expect(acceptButton(html)).toContain('disabled');
+  });
+});
+
 describe('review card with no label', () => {
-  const [first] = buildReviewItems(parseFixture(liveShape));
+  const noLabels = { suggestions: liveShape.suggestions.map(({ guardrail: _label, ...rest }) => rest) };
+  const [first] = buildReviewItems(parseFixture(noLabels));
 
   it('shows the suggestion, reason, badge and accurate box, with Accept disabled', () => {
     const html = card(first!);
