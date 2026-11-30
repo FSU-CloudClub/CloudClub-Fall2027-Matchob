@@ -24,11 +24,14 @@ const sessionStore: SessionStore = {
       for (const key of keys) sessionStorage.removeItem(key);
     } catch { /* nothing saved */ }
   },
+  // sessionStorage belongs to one tab, so no other page can change it.
+  subscribe: () => () => {},
 };
 
 export const platform: Platform = {
   kind: 'web',
-  capabilities: { autofill: false },
+  capabilities: { autofill: false, sidePanel: false },
+  surfaces: null,
   localStore: createLocalStore(),
   sessionStore,
   sessionStoreLifetime: 'until you close this tab',

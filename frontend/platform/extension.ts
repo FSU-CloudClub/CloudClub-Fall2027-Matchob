@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { extensionAuth } from './auth/extensionStub';
-import { copyTextToClipboard, createLocalStore, type Platform, type SessionStore } from './types';
+import { OPEN_IN_KEY, applyDefaultSurface, readDefaultSurface } from './surfacePreference';
+import { copyTextToClipboard, createLocalStore, type Platform, type SessionStore, type Surfaces } from './types';
 
 // Extension implementation (aliased as '@platform' by wxt.config.ts).
 
@@ -33,11 +34,38 @@ const sessionStore: SessionStore = {
       if (keys.length) await store.remove(keys);
     } catch { /* nothing saved */ }
   },
+  subscribe(prefix, onChange) {
+    const store = session();
+    if (!store?.onChanged) return () => {};
+    // Fires in every extension page, including the one that wrote the value.
+    const listener = (changes: Record<string, { newValue?: unknown }>) => {
+      for (const [key, change] of Object.entries(changes)) {
+        if (key.startsWith(prefix)) onChange(key, change.newValue ?? null);
+      }
+    };
+    store.onChanged.addListener(listener);
+    return () => store.onChanged.removeListener(listener);
+  },
+};
+
+const surfaces: Surfaces = {
+  openSidePanel() {
+    // Called synchronously from the click handler so Chrome sees the user gesture.
+    if (!browser.sidePanel?.open) return Promise.reject(new Error('The side panel requires a newer version of Chrome.'));
+    return browser.sidePanel.open({ windowId: browser.windows.WINDOW_ID_CURRENT });
+  },
+  getDefault: readDefaultSurface,
+  async setDefault(surface) {
+    await browser.storage.local.set({ [OPEN_IN_KEY]: surface });
+    // Apply now too; the background worker also applies it on change and at startup.
+    await applyDefaultSurface(surface);
+  },
 };
 
 export const platform: Platform = {
   kind: 'extension',
-  capabilities: { autofill: true },
+  capabilities: { autofill: true, sidePanel: true },
+  surfaces,
   localStore: createLocalStore(),
   sessionStore,
   sessionStoreLifetime: 'until you close the browser',

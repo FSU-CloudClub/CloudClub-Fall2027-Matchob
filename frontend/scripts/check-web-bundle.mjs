@@ -10,8 +10,10 @@ const PATTERNS = [
   /runtime\.getURL/,
   /scripting\.executeScript/,
   /tabs\.(create|query)/,
-  /sidePanel\.open/,
+  /sidePanel\.(open|setPanelBehavior)/,
+  /action\.setPopup/,
   /chrome\.runtime/,
+  /matchob\.openIn/, // the extension-only "Open Matchob in" preference
 ];
 
 const hits = [];
