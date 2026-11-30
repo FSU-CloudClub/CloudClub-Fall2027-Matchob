@@ -45,7 +45,6 @@ All of the above: `npm run check` (tsc) and `npm run build` pass. Browser checks
 | Web app | Architecture not chosen | Frontend Lead |
 | Autofill beyond contact fields | Engine only matches contact fields | Data team |
 | Frontend tests / lint | No setup yet (proposal: Vitest for `reviewLogic.ts` and `parseAnalysis`) | Frontend |
-| Delete `frontend/mocks/autofill.ts` (unused) | Awaiting OK | Frontend Lead |
 
 ## 2. Get started
 
@@ -84,7 +83,6 @@ frontend/
 ├── services/             # every network / browser-API call (§5)
 ├── types/                # index.ts (resume API), analysis.ts (AI contract), resumeData.ts (PROVISIONAL), autofill.ts
 ├── utils/                # flow.ts (step labels), flowState.tsx (shared popup state), privacy.ts
-├── mocks/autofill.ts     # unused; pending deletion
 ├── .env.example
 └── wxt.config.ts         # manifest, permissions, aliases for ../data dependencies
 demo-site/                # fictional job application (static)
