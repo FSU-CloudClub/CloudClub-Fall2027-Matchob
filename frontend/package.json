@@ -7,6 +7,11 @@
     "dev": "wxt -b chrome",
     "build": "wxt build -b chrome && node scripts/check-output.mjs .output/chrome-mv3",
     "check:output": "node scripts/check-output.mjs .output/chrome-mv3",
+    "dev:mock": "wxt -b chrome --mode mock",
+    "build:mock": "wxt build -b chrome --mode mock && node scripts/check-output.mjs .output/chrome-mv3-mock",
+    "dev:web": "vite --config vite.web.config.ts",
+    "build:web": "vite build --config vite.web.config.ts && node scripts/check-output.mjs .output/web && node scripts/check-web-bundle.mjs .output/web",
+    "preview:web": "vite preview --config vite.web.config.ts",
     "check": "tsc --noEmit",
     "postinstall": "wxt prepare"
   },
@@ -20,6 +25,7 @@
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "6.1.2",
     "@wxt-dev/module-react": "^1.2.2",
     "typescript": "^5.9.3",
     "vite": "^8.3.4",
