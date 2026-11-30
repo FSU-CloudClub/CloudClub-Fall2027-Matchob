@@ -15,8 +15,8 @@ Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo
 
 | Feature | Status | Verified how |
 | --- | --- | --- |
-| AI types + suggestions client | Done. Mock by default; `WXT_SUGGESTIONS_MODE=api` calls `POST /suggestions` | Rule checks against every AI fixture |
-| Recommendation review | Done: four labels, highlighted evidence, accept/edit/reject, "accurate" checkbox, Unsupported can't be accepted as written, loading/empty/error states | Browser suites + real extension |
+| Suggestions client | Done, on the **settled contract** `{ suggestions: [{ id, suggestion, reason }] }` (no labels; §7). Mock by default; `WXT_SUGGESTIONS_MODE=api` calls `POST /suggestions` and falls back to sample data, clearly marked, if it fails | `npm test` (contract, fallback) |
+| Recommendation review | Done: works with **no label** (every suggestion needs the "accurate" box; §7). Labeled samples keep the four labels, highlighted evidence and the Unsupported rule. Accept/edit/reject; loading/empty/error states; a "Sample data" notice on every result that isn't live | `npm test` (rules, rendering) + browser suites |
 | **Saved decisions + Accepted suggestions summary** | Done. Decisions survive the popup closing; summary with Copy / Copy all. Saved state is re-checked against the rules | Logic checks (bypass attempts) + web and real-extension runs |
 | Job description + supporting context inputs | **Minimal stubs** (owner: Nalo) | Browser checks |
 | Parser hookup + Resume context | Done (Data team's parser in the browser) | `data/fixtures/*.pdf` in browser and real extension |
@@ -43,13 +43,13 @@ The test scripts are not in the repo.
 | Item | Blocked on | Owner |
 | --- | --- | --- |
 | Real sign-in + deployed API URLs | Cognito decision; stack outputs; API CORS for the web origin | Carter |
-| Real suggestions | Bedrock settings empty in `samconfig.toml`; response shape conflict (§8) | Carter, Duy |
+| Real suggestions | Bedrock config not deployed yet, so live calls fail (the app shows sample data under a notice) | Carter |
 | Proper JD / context screens | — | Nalo |
 | Data team's resume JSON | Not in repo; `types/resumeData.ts` is PROVISIONAL | Data lead |
 | Resume editing/export from accepted suggestions | Out of scope; summary + copy is the hand-off | Product decision |
 | Autofill beyond contact fields | Engine only matches contact fields | Data team |
 | Web hosting | Pick a static host (S3 + CloudFront or Amplify Hosting) | Carter |
-| Frontend tests / lint in the repo | Proposal: Vitest for `reviewLogic.ts`, `profileValidation.ts`, `parseAnalysis` | Frontend |
+| More frontend tests / lint | `npm test` (Vitest) covers suggestions and review; `profileValidation.ts` and flow inputs are next | Frontend |
 
 ## 2. Get started
 
@@ -102,11 +102,35 @@ Then:
 
 What mock mode does:
 - **Profile, resumes and files:** stored in the browser's IndexedDB (`matchob-mock-backend`), separately for each extension install and web origin. They survive reloads until Delete my data.
-- **Suggestions:** come from `ai/fixtures/mock_responses`.
+- **Suggestions:** come from sample fixtures, and every result is marked **"Sample data, live suggestions unavailable"** (§7).
 - **The UI:** the privacy notice and web header say "Demo mode".
 - **Verified:** with the mock build in real Chrome, new user → Create profile → upload → preview tab → review → accept → reopen popup (decision kept) → Delete my data → Create profile again, with **zero requests** to the backend ports.
 
 Overrides: `WXT_BACKEND_MODE` covers resumes and profile, `WXT_SUGGESTIONS_MODE` covers suggestions. Each is `mock` or `api`. The extension defaults to `api` for the backend and `mock` for suggestions; the web app defaults to `mock` for both.
+
+### Choosing the sample suggestions
+
+`WXT_MOCK_SCENARIO` sets which sample the review screen starts on:
+
+| Value | Shows |
+| --- | --- |
+| `suggestions` (default) | What a live reply looks like: no labels, so every card says **Check before accepting** and needs the "accurate" box |
+| `full_analysis` | Labeled sample: Supported (highlighted evidence), Needs Confirmation, Unsupported (blocked as written), Missing |
+| `supported`, `needs_confirmation`, `unsupported`, `missing`, `empty`, `suggestions_empty` | One case each |
+| `error` | The error state |
+
+Set it without editing a committed file, then rebuild and click **Reload** on `chrome://extensions`:
+
+```bash
+# one build only (bash)
+WXT_MOCK_SCENARIO=full_analysis npm run build:mock
+# one build only (PowerShell)
+$env:WXT_MOCK_SCENARIO='full_analysis'; npm run build:mock; Remove-Item Env:WXT_MOCK_SCENARIO
+# or keep it: frontend/.env.mock.local (gitignored)
+WXT_MOCK_SCENARIO=full_analysis
+```
+
+**Verified:** both the shell variable and `.env.mock.local` change the value built into `.output/chrome-mv3-mock`, and with neither set the default is `suggestions`. The **Sample** picker on the review screen switches at any time without a rebuild. A picked sample is remembered (and shared with the other surface) and overrides the variable until you choose **Default** again. Every sample, labeled or not, shows the "Sample data" notice, and labeled samples add "Labeled sample: … Real replies have no labels."
 
 ## 4. Web app
 
@@ -162,13 +186,15 @@ frontend/
 │   ├── flow/             # extension only: ExtensionFlowApp (one flow for popup + side panel), SurfacePreference
 │   ├── resumes/          # Vault, upload, tags/rename, delete, preview/download
 │   ├── profile/          # ProfileGate + CreateProfileScreen
-│   ├── suggestions/      # review, reviewLogic.ts (rules + saved decisions), AcceptedSummary
+│   ├── suggestions/      # review, reviewLogic.ts (rules + saved decisions), AcceptedSummary, SampleDataNotice
 │   ├── autofill/         # side panel UI (extension only)
 │   └── privacy/          # notice + delete my data
 ├── services/             # network/data access, mock and real (§7)
-├── types/                # index.ts, analysis.ts (AI contract), resumeData.ts (PROVISIONAL), autofill.ts
+├── types/                # suggestions.ts (POST /suggestions contract), review.ts, analysis.ts (labeled samples only), resumeData.ts (PROVISIONAL), autofill.ts
+├── fixtures/suggestions/ # sample replies in the contract shape (mock default + live fallback)
+├── tests/                # npm test (Vitest): contract, review rules, fallback, rendering
 ├── utils/                # flow.ts (step labels), flowState.tsx, privacy.ts
-├── scripts/              # check-output.mjs (no "_" names), check-web-bundle.mjs (no chrome.* in web)
+├── scripts/              # check-output.mjs (no "_" names), check-web-bundle.mjs (no chrome.* in web), run-tests.mjs
 ├── .env.example          # all variables
 ├── .env.mock             # demo mode for build:mock / dev:mock
 ├── vite.web.config.ts    # web build
@@ -217,7 +243,7 @@ flowchart LR
     UI --> Services[services/]
     Services -->|WXT_BACKEND_MODE=api| API[Backend API :3001 / deployed]
     Services -->|mock| IDB[(IndexedDB mock store)]
-    Services -->|suggestions mock| Fixtures[ai/fixtures]
+    Services -->|suggestions mock, or live failed| Fixtures[fixtures/suggestions + ai/fixtures labeled samples]
     Services -. suggestions api .-> Bedrock[POST /suggestions]
     Panel[Side panel, extension only] -->|executeScript on click| Page[Job page]
 ```
@@ -228,7 +254,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Privacy acceptance, current step, JD/context drafts, sample choice, theme | `localStorage` (extension origin, shared by popup and side panel) | `localStorage` | Delete my data (all but theme) |
 | "Open Matchob in" preference | `chrome.storage.local` | — | Not cleared: it's a UI setting, like the theme |
-| Parsed resume text, **stored analysis** (keyed by a hash of resume + job text + context), suggestion decisions | `chrome.storage.session` (memory, until the browser closes) | `sessionStorage` (until the tab closes) | Delete my data, or closing the browser/tab; the analysis is also replaced when its inputs change |
+| Parsed resume text, **stored suggestions** (keyed by a hash of resume + job text + context; live and sample results only, never a fallback), suggestion decisions (live and sample decisions under separate keys) | `chrome.storage.session` (memory, until the browser closes) | `sessionStorage` (until the tab closes) | Delete my data, or closing the browser/tab; the analysis is also replaced when its inputs change |
 | Profile, resumes, files (**mock mode**) | IndexedDB | IndexedDB | Delete my data |
 | Profile, resumes, files (**api mode**) | Backend (DynamoDB/S3) | Backend | Delete my data (`DELETE /profile`) |
 
@@ -245,8 +271,20 @@ flowchart LR
 | `profileApi.ts` | `GET` / `POST` / `PUT` / `DELETE /profile` | api + mock |
 | `profileValidation.ts` | POST /profile rules, mirroring the backend's `PROFILE_FIELDS` | pure |
 | `resumeParsing.ts` | Data team's PDF parser in the browser; PROVISIONAL `ParsedResume` | local |
-| `suggestionsApi.ts` | Fixtures (with sample picker) or `POST /suggestions` | `WXT_SUGGESTIONS_MODE` |
+| `suggestionsApi.ts` | Fixtures (with sample picker) or `POST /suggestions`, with a marked fallback to sample data | `WXT_SUGGESTIONS_MODE` |
 | `autofill.ts` | Scan/fill the current tab (extension only) | — |
+
+### Suggestions: contract and review rules
+
+**Contract (settled):** `POST /suggestions` returns `{ "suggestions": [{ "id": "1", "suggestion": "...", "reason": "..." }] }`, per [`api-contracts.md`](backend/SAMproject/docs/general/api-contracts.md). **Verified against the backend handler:** `bedrock-pipeline/app.py` returns the model's JSON unchanged and doesn't check the shape, so [`parseSuggestions()`](frontend/types/suggestions.ts) is the only check. It rejects a non-object, a missing array, non-string fields, and blank or repeated ids; it accepts a numeric id as a string; it **drops any other field**, including label- or evidence-like ones, so the app never trusts a label from a live reply. `ai/contracts/analysis.schema.json` is stale and not connected to the API; [`types/analysis.ts`](frontend/types/analysis.ts) now only describes the AI team's labeled sample files.
+
+**No label means "check before accepting".** A real reply says nothing about whether the resume supports a suggestion, and the app has no evidence to check. So every unlabeled suggestion follows the Needs Confirmation rule: **Accept stays disabled until the user ticks "This is accurate. I really did this."** We chose this over treating unlabeled suggestions as Supported, because a missing label must never lower the safety bar: a model can overstate ("Led" for "Helped") or add a skill that isn't there. The sample `suggestions.json` includes both on purpose. An edit still needs the box, and an empty suggestion can't be accepted without the user's own text. Unlabeled cards have no requirement heading, no evidence and no highlighting; they show "Suggestion N", the suggestion, the reason and a reminder that Matchob can't check it.
+
+**Labeled samples** (`ai/fixtures/mock_responses/`, AI team) keep today's rules: Supported with highlighted evidence, Needs Confirmation, Unsupported (can't be accepted as written), Missing, and "unverifiable evidence becomes Needs Confirmation". Labels are only ever read from these bundled samples.
+
+**Fallback:** in api mode, if the call fails for any reason except being cancelled (network, any error status, wrong shape, URL not set), the screen shows `fixtures/suggestions/suggestions.json` under **"Sample data, live suggestions unavailable"**, with the actual error and **Try live again**. A fallback is never stored, so the next visit retries live. Its decisions are kept under a separate "sample" key, and the Accepted summary warns "Sample data: … Don't paste them into it."
+
+**Saved state:** the stored result records where it came from (`live` or `sample`) and is re-checked on load. Older formats, stored fallbacks and a "live" entry carrying labels are discarded and fetched again. Saved decisions are keyed by the request plus the suggestions, so a changed suggestion starts fresh. `restoreDecisions()` re-applies every accept rule, so a saved "accepted" without the box goes back to pending.
 
 ## 8. Backend integration checklist
 
@@ -263,7 +301,7 @@ Priority: **P0** = needed to demo against a real backend; **P1** = needed before
 | **Create profile** | `POST /profile` (exists) | `{firstname, lastname, email, phoneNumber, age (13–120, int), year (freshman…graduate), major, websites? (http/https list)}` → 201; 409 if exists | Token | **UI built** (Create profile screen) | P0 | Confirm these are final; **question: can `age` be dropped or made optional?** (§13). Frontend never sends a default age |
 | Update profile | `PUT /profile` (exists) | partial fields → profile | Token | Client only (no edit screen) | P2 | — |
 | Delete my data | `DELETE /profile` (exists) | → `{message}`; 404 = nothing | Token | Used; returns to Create profile | P1 | Known gap: if S3 cleanup fails after the profile is deleted, files remain and a retry returns 404 |
-| Suggestions | `POST /suggestions` (exists) | `{resumeText, jobDescription:{title, company?, text}, supportingContext?}` → **should be `analysis.schema.json`** | Token | Mock; api mode validates response | P0 | Fill `PromptArn`, `BedrockModelResourceArns`, `GuardrailId`, `GuardrailVersion` (empty in `samconfig.toml`). Resolve the shape conflict with `api-contracts.md` (`{suggestions:[…]}`). **UNVERIFIED** what the console prompt returns |
+| Suggestions | `POST /suggestions` (exists) | `{resumeText, jobDescription:{title, company?, text}, supportingContext?}` → `{suggestions:[{id, suggestion, reason}]}` (**settled**, `api-contracts.md`; no labels) | Token | Mock; api mode validates the reply and falls back to marked sample data on failure | P0 | **Bedrock config pending:** deploy `PromptArn`, `BedrockModelResourceArns`, `GuardrailId`, `GuardrailVersion` (empty in `samconfig.toml`). Until then real calls fail. Make the console prompt return exactly the contract shape |
 | Structured resume | **PROPOSED:** profile's `structuredJsonResume` (exists, always null) | — | Token | Parsed in browser only | P2 | Decide where structured resume data lives |
 
 ## 9. Demo readiness
@@ -314,12 +352,14 @@ Setup: `npm run build:mock`, load `.output/chrome-mv3-mock/`, serve `demo-site/`
 5. **Next → Job description:** paste the demo posting.
 6. Click **Open in side panel** in the popup header. The side panel opens on **Job description**, with the posting you pasted.
 7. Carry on in the side panel. **Next → Supporting context:** add a note.
-8. **Next → Review** (sample):
-   - Supported: shows the highlighted evidence; accept it.
-   - Needs Confirmation: tick "accurate", then accept.
-   - Unsupported: blocked; edit out "Kubernetes", tick the box, accept.
-   - Missing: dismiss it.
-   - The Accepted suggestions summary updates; click **Copy all**.
+8. **Next → Review.** Point out the **"Sample data, live suggestions unavailable"** notice.
+   - **Live-shaped sample (default):** each card says **Check before accepting**. Accept is disabled until you tick "accurate". Suggestion 2 says "Led" where the resume says "Helped": reject it, or edit it back and tick the box. That's why every unlabeled suggestion needs the box.
+   - **Labeled sample:** pick **Full analysis** in the Sample picker (or build with `WXT_MOCK_SCENARIO=full_analysis`, §3):
+     - Supported: shows the highlighted evidence; accept it.
+     - Needs Confirmation: tick "accurate", then accept.
+     - Unsupported: blocked; edit out "Kubernetes", tick the box, accept.
+     - Missing: dismiss it.
+   - The Accepted suggestions summary updates, with its sample-data warning; click **Copy all**.
 9. Click the Matchob icon to open the popup next to the side panel. It's on Review with the same decisions. Accept something in one and watch the other update.
 10. Switch to the demo job tab. In the side panel, **Next → Auto-fill review**:
     - Confirm your details.
@@ -339,8 +379,9 @@ Run steps 1–5, 7, 8 and 12 from the extension script. There's no side panel or
 ## 10. Integration notes for other teams
 
 ### AI (Noah, Duy, Javier)
-- [`types/analysis.ts`](frontend/types/analysis.ts) mirrors `ai/contracts/*.schema.json`; `parseAnalysis()` rejects responses that don't match. Change both in the same PR.
-- Review rules ([`reviewLogic.ts`](frontend/features/suggestions/reviewLogic.ts)). *Please confirm these:*
+- **The API reply has no labels** (`{suggestions:[{id, suggestion, reason}]}`, `api-contracts.md`). The frontend treats every unlabeled suggestion as needing confirmation (§7). `ai/contracts/analysis.schema.json` isn't connected to the API.
+- [`types/analysis.ts`](frontend/types/analysis.ts) still reads your labeled samples in `ai/fixtures/mock_responses/` for the demo's label states. If you change those files, run `npm test` in `frontend/`.
+- Review rules for labeled samples ([`reviewLogic.ts`](frontend/features/suggestions/reviewLogic.ts)). *Please confirm these:*
   - Missing = `match: "missing"`.
   - Supported can be accepted.
   - Needs Confirmation requires the box.
@@ -376,12 +417,14 @@ From `frontend/`:
 | `npm run dev` / `npm run build` | Extension, default (`api`) mode → `.output/chrome-mv3/` |
 | `npm run dev:mock` / `npm run build:mock` | Extension, no backend (`.env.mock`) → `.output/chrome-mv3-mock/` |
 | `npm run dev:web` / `npm run build:web` / `npm run preview:web` | Web app → `.output/web/` (port 5175) |
-| `npm run check` | `tsc --noEmit` (also checks the imported `data/` files and both platform implementations) |
+| `npm run check` | `tsc --noEmit` (also checks the imported `data/` files, both platform implementations and `tests/`) |
+| `npm test` | Vitest checks in `tests/`: suggestions contract, review rules (no-label and labeled), saved-state bypass attempts, fallback, card and notice rendering. Use `npm test`, not `npx vitest`: `scripts/run-tests.mjs` fixes a Windows drive-letter problem (§15) |
 | `npm run check:output` | Underscore-name check on `.output/chrome-mv3` alone |
 
 Dependencies added on this branch, each pinned to a version that was already present:
 - `pdfjs-dist` 6.4.299 and `dom-accessibility-api` 0.7.1: the versions `data/` locks.
 - `@vitejs/plugin-react` 6.1.2 (dev): the version WXT's React module already installs.
+- `vitest` 5.0.5 (dev): the version `data/` locks. Test runner only; it adds packages to the lockfile but changes no existing version. **Verified:** from a clean `npm ci`, `build`, `build:mock` and `build:web` produce byte-identical output with and without it (71 files compared).
 
 ## 13. Questions for the team
 
@@ -425,6 +468,9 @@ If your branch conflicts with newer `main`: `git fetch origin && git merge origi
 | Toolbar icon opens the side panel, but you want the popup | Landing step → **Open Matchob in → Popup**. Or remove `matchob.openIn` from the extension's `chrome.storage.local` and reload the extension |
 | "Open in side panel" does nothing | It must be clicked directly: Chrome only opens the side panel from a user click. Needs Chrome 116+ |
 | Popup and side panel disagree | Only while one is mid-edit; they settle on the last write. Reopen either one to reload the shared state |
+| Every test file fails with "Vitest failed to find the current suite" | You ran `npx vitest` from a terminal that reports the folder as `c:\…` (lowercase drive; VS Code on Windows), so Vitest loads itself twice. Use `npm test` |
+| Review shows "Sample data, live suggestions unavailable" in api mode | The live call failed; the notice names the reason. Expected until the Bedrock config is deployed. **Try live again** retries |
+| Mock review doesn't start on the sample set in `WXT_MOCK_SCENARIO` | A sample picked earlier in the **Sample** picker wins. Pick **Default** |
 
 ## 16. Manual checks (can't be automated headless)
 
