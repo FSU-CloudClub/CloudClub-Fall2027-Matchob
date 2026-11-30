@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { browser } from 'wxt/browser';
 import { AppLayout } from '../../components/AppLayout';
 import { Button } from '../../components/Button';
+import { PrivacyScreen } from '../../features/privacy/PrivacyScreen';
 import { ResumeVault } from '../../features/resumes/ResumeVault';
 import { JobDescriptionScreen } from '../../pages/JobDescriptionScreen';
 import { LandingScreen } from '../../pages/LandingScreen';
@@ -10,6 +11,7 @@ import { ResumeContextScreen } from '../../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../../pages/SupportingContextScreen';
 import { flowSteps } from '../../utils/flow';
 import { FlowProvider } from '../../utils/flowState';
+import { hasAcceptedPrivacy } from '../../utils/privacy';
 
 const popupPages = [
   { label: flowSteps[0], Screen: LandingScreen },
@@ -21,6 +23,8 @@ const popupPages = [
 ] as const;
 
 export function App() {
+  const [accepted, setAccepted] = useState(hasAcceptedPrivacy);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [step, setStep] = useState(0);
   const [panelError, setPanelError] = useState<string | null>(null);
   const Screen = popupPages[step]?.Screen ?? LandingScreen;
@@ -37,9 +41,22 @@ export function App() {
       .catch(() => setPanelError('Could not open the side panel. Please try again.'));
   }
 
+  if (!accepted) {
+    const justDeleted = new URLSearchParams(window.location.search).has('deleted');
+    return (
+      <AppLayout defaultTheme="light">
+        <PrivacyScreen mode="consent" justDeleted={justDeleted} onAccept={() => setAccepted(true)} />
+      </AppLayout>
+    );
+  }
+
   return (
     <FlowProvider>
     <AppLayout defaultTheme="light">
+      {showPrivacy ? (
+        <PrivacyScreen mode="manage" onClose={() => setShowPrivacy(false)} />
+      ) : (
+        <>
       <Screen />
 
       {step === 0 ? (
@@ -56,6 +73,9 @@ export function App() {
       )}
       {panelError && <p className="panel-error" role="alert">{panelError}</p>}
       <p className="step-label">{popupPages[step]?.label} · {step + 1} of {flowSteps.length}</p>
+      {step === 0 && <button type="button" className="privacy-link" onClick={() => setShowPrivacy(true)}>Privacy &amp; your data</button>}
+        </>
+      )}
     </AppLayout>
     </FlowProvider>
   );

@@ -1,0 +1,38 @@
+.privacy-screen { margin-top: 22px; }
+.privacy-notice {
+  margin: 12px 0 16px;
+  padding: 4px 14px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass-card);
+  font-size: 12.5px;
+}
+.privacy-notice h3 { margin: 12px 0 4px; font-size: 13px; }
+.privacy-notice ul { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.45; }
+.privacy-notice li + li { margin-top: 4px; }
+.privacy-notice strong { color: var(--text); }
+.privacy-screen > .button { width: 100%; }
+.privacy-actions { display: flex; justify-content: space-between; gap: 8px; }
+.privacy-actions .button:last-child { color: #b42318; }
+:root[data-theme='dark'] .privacy-actions .button:last-child { color: #ff8a7a; }
+.screen .privacy-deleted {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--glass-surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.privacy-link {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--subtle);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.privacy-link:focus-visible { outline: 2px solid var(--eyebrow); outline-offset: 2px; }

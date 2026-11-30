@@ -13,7 +13,8 @@ export interface ResumeApi {
 const baseUrl = (import.meta.env.WXT_API_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
 const localUser = import.meta.env.WXT_LOCAL_USER || '12345';
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+// Shared with profileApi.ts (same local backend and auth header).
+export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const endpoint = new URL(baseUrl);
   if (!['localhost', '127.0.0.1'].includes(endpoint.hostname)) {
     throw new Error('This API client is configured for local testing only. Use a localhost API URL.');
