@@ -3,9 +3,10 @@ import { matchFields } from '../../../data/autofillEngine';
 import type { ContactKey, FieldMatch, ResumeContact } from '../../../data/autofillTypes';
 import { Button } from '../../components/Button';
 import { fillActivePage, scanActivePage } from '../../services/autofill';
-import { getProfile, type Profile } from '../../services/profileApi';
+import { getProfile } from '../../services/profileApi';
 import type { FillOutcome, PageScan } from '../../types/autofill';
 import { readSessionResume } from '../../utils/flowState';
+import { describeSources, mergeDetails } from './detailSources';
 import './AutofillPanel.css';
 
 const DETAIL_FIELDS: Array<{ key: Exclude<ContactKey, 'fullName'>; label: string; type: string }> = [
@@ -23,22 +24,6 @@ const OUTCOME_TEXT: Record<FillOutcome['status'], string> = {
   'not-found': 'Skipped: field disappeared',
   'page-changed': 'Skipped: the page changed. Scan again',
 };
-
-function siteFrom(websites: string[] | undefined, host: string) {
-  return websites?.find((url) => { try { return new URL(url).hostname.replace(/^www\./, '') === host; } catch { return false; } });
-}
-
-/** Profile first for name/phone/email (confirmed data); resume for profile links it lacks. */
-function mergeDetails(profile: Profile | null, resume: ResumeContact): ResumeContact {
-  return {
-    firstname: profile?.firstname ?? '',
-    lastname: profile?.lastname ?? '',
-    email: profile?.email ?? resume.email ?? '',
-    phoneNumber: profile?.phoneNumber ?? '',
-    linkedinUrl: siteFrom(profile?.websites, 'linkedin.com') ?? resume.linkedinUrl ?? '',
-    githubUrl: siteFrom(profile?.websites, 'github.com') ?? resume.githubUrl ?? '',
-  };
-}
 
 type ScanState =
   | { status: 'idle' }
@@ -64,12 +49,13 @@ export function AutofillPanel() {
         readSessionResume(),
       ]);
       if (!active) return;
-      setDetails(mergeDetails(profile ?? null, resume?.personalInfo ?? {}));
-      const notes = [
-        profile ? 'Name, email and phone come from your profile.' : profile === null ? 'You don’t have a profile yet.' : 'Couldn’t load your profile.',
-        resume ? `Links come from ${resume.source.fileName}.` : 'No resume chosen in Matchob yet.',
-      ];
-      setSourceNote(`${notes.join(' ')} Check them before filling.`);
+      const { details: merged, sources } = mergeDetails(profile ?? null, resume?.personalInfo ?? {});
+      setDetails(merged);
+      // Name the real source of each detail; mention the resume only if it supplied one.
+      setSourceNote(describeSources(sources, {
+        profile: profile ? 'loaded' : profile === null ? 'none' : 'error',
+        resumeName: resume?.source.fileName,
+      }));
     })();
     return () => { active = false; };
   }, []);
