@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Software Engineering Intern · Tallow &amp; Pine Software (demo)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <p class="demo-banner" role="note">
+    Demo page for testing Matchob. Tallow &amp; Pine Software is fictional; nothing you enter here is sent anywhere.
+  </p>
+
+  <header class="site-header">
+    <div class="wrap">
+      <span class="logo" aria-hidden="true">T&amp;P</span>
+      <span class="company">Tallow &amp; Pine Software</span>
+      <nav aria-label="Careers"><a href="#posting">The role</a> <a href="#apply">Apply</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <article id="posting" class="posting">
+      <p class="meta">Internship · Summer 2027 · Tallahassee, FL (hybrid)</p>
+      <h1>Software Engineering Intern</h1>
+      <!-- Same requirements as ai/fixtures/mock_responses/full_analysis.json, so the
+           suggestions demo and the autofill demo use one posting. -->
+      <section id="job-description">
+        <h2>About the role</h2>
+        <p>Join our platform team for the summer and ship real features with help from senior engineers.</p>
+        <h2>Requirements</h2>
+        <ul>
+          <li>Experience writing Python scripts to automate data work</li>
+          <li>Experience deploying containerized applications on Kubernetes</li>
+        </ul>
+        <h2>Nice to have</h2>
+        <ul>
+          <li>Experience leading a data migration project</li>
+          <li>Experience with Terraform</li>
+        </ul>
+        <h2>Benefits</h2>
+        <ul><li>Paid internship with a housing stipend</li></ul>
+      </section>
+    </article>
+
+    <section id="apply" class="apply" aria-labelledby="apply-title">
+      <h2 id="apply-title">Apply for this job</h2>
+      <p class="hint">Fields marked * are required.</p>
+
+      <form id="application" novalidate>
+        <fieldset>
+          <legend>Personal information</legend>
+          <div class="grid two">
+            <label>First name *<input id="first-name" name="firstName" autocomplete="given-name" required></label>
+            <label>Last name *<input id="last-name" name="lastName" required></label>
+          </div>
+          <!-- No id on purpose: tests positional field IDs. -->
+          <label>Preferred name<input name="preferredName"></label>
+          <div class="grid two">
+            <label>Email *<input id="email" name="email" type="email" required></label>
+            <label>Phone *<input id="phone" name="phone" type="tel" required></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Address</legend>
+          <label>Street address<input id="street" name="street" autocomplete="address-line1"></label>
+          <div class="grid three">
+            <label>City<input id="city" name="city" autocomplete="address-level2"></label>
+            <label>State
+              <select id="state" name="state" autocomplete="address-level1">
+                <option value="">Select…</option><option>Florida</option><option>Georgia</option><option>Alabama</option><option>Other</option>
+              </select>
+            </label>
+            <label>ZIP code<input id="zip" name="zip" inputmode="numeric" autocomplete="postal-code"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Education</legend>
+          <label>School *<input id="school" name="school" required></label>
+          <div class="grid two">
+            <label>Degree
+              <select id="degree" name="degree">
+                <option value="">Select…</option><option>Associate</option><option>Bachelor's</option><option>Master's</option><option>Other</option>
+              </select>
+            </label>
+            <label>Major<input id="major" name="major"></label>
+          </div>
+          <label>Expected graduation<input id="graduation" name="graduation" type="month"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Most recent experience</legend>
+          <div class="grid two">
+            <label>Job title<input id="job-title" name="jobTitle"></label>
+            <label>Employer<input id="employer" name="employer"></label>
+          </div>
+          <div class="grid two">
+            <label>Start date<input id="start-date" name="startDate" type="month"></label>
+            <label>End date<input id="end-date" name="endDate" type="month"></label>
+          </div>
+          <label>What did you do?<textarea id="experience" name="experience" rows="4"></textarea></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Skills and links</legend>
+          <label>Skills<textarea id="skills" name="skills" rows="3" placeholder="e.g. Python, SQL, React"></textarea></label>
+          <div class="grid two">
+            <label>LinkedIn<input id="linkedin" name="linkedin" type="url" placeholder="https://www.linkedin.com/in/…"></label>
+            <label>GitHub<input id="github" name="github" type="url" placeholder="https://github.com/…"></label>
+          </div>
+          <label>Portfolio website<input id="portfolio" name="portfolio" type="url"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Documents</legend>
+          <label>Resume *<input id="resume" name="resume" type="file" accept=".pdf,.docx" required></label>
+          <label>Cover letter<textarea id="cover-letter" name="coverLetter" rows="4"></textarea></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Work eligibility</legend>
+          <div class="radio-group" role="radiogroup" aria-labelledby="auth-q">
+            <p id="auth-q">Are you authorized to work in the United States? *</p>
+            <label class="inline"><input type="radio" name="workAuthorization" value="yes" required> Yes</label>
+            <label class="inline"><input type="radio" name="workAuthorization" value="no"> No</label>
+          </div>
+          <label>Will you need visa sponsorship?
+            <select id="sponsorship" name="sponsorship"><option value="">Select…</option><option>No</option><option>Yes</option></select>
+          </label>
+          <label>Salary expectations<input id="salary" name="salary"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Voluntary self-identification (EEO)</legend>
+          <p class="hint">Optional. Matchob should never fill these in.</p>
+          <div class="grid two">
+            <label>Gender<select id="gender" name="gender"><option value="">Decline to answer</option><option>Woman</option><option>Man</option><option>Non-binary</option></select></label>
+            <label>Race / ethnicity<select id="race" name="race"><option value="">Decline to answer</option><option>Option A</option><option>Option B</option></select></label>
+            <label>Veteran status<select id="veteran" name="veteran"><option value="">Decline to answer</option><option>Not a veteran</option><option>Veteran</option></select></label>
+            <label>Disability status<select id="disability" name="disability"><option value="">Decline to answer</option><option>No</option><option>Yes</option></select></label>
+          </div>
+        </fieldset>
+
+        <label class="inline consent"><input id="consent" name="consent" type="checkbox" required> I confirm the information above is accurate. *</label>
+        <button type="submit">Submit application</button>
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+      </form>
+
+      <div id="submitted" class="submitted" hidden tabindex="-1">
+        <h2>Application received (demo)</h2>
+        <p>Nothing was sent. Here is what the form contained:</p>
+        <dl id="summary"></dl>
+        <button type="button" id="start-over">Start over</button>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
