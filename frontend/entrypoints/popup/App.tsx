@@ -8,6 +8,7 @@ import { LandingScreen } from '../../pages/LandingScreen';
 import { RecommendationReviewScreen } from '../../pages/RecommendationReviewScreen';
 import { SupportingContextScreen } from '../../pages/SupportingContextScreen';
 import { flowSteps } from '../../utils/flow';
+import { FlowProvider } from '../../utils/flowState';
 
 const popupPages = [
   { label: flowSteps[0], Screen: LandingScreen },
@@ -35,6 +36,7 @@ export function App() {
   }
 
   return (
+    <FlowProvider>
     <AppLayout defaultTheme="light">
       <Screen />
 
@@ -53,5 +55,6 @@ export function App() {
       {panelError && <p className="panel-error" role="alert">{panelError}</p>}
       <p className="step-label">{popupPages[step]?.label} · {step + 1} of {flowSteps.length}</p>
     </AppLayout>
+    </FlowProvider>
   );
 }

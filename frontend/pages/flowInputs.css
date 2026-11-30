@@ -1,0 +1,18 @@
+.flow-field { display: grid; gap: 4px; margin-top: 14px; font-size: 13px; }
+.flow-field span { font-weight: 650; }
+.flow-field em { color: var(--subtle); font-size: 11px; font-style: normal; font-weight: 500; }
+.flow-field input,
+.flow-field textarea {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--glass-surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.flow-field textarea { resize: vertical; }
+.flow-field input:focus-visible,
+.flow-field textarea:focus-visible { outline: 3px solid var(--eyebrow); outline-offset: 1px; }
+.flow-field small { justify-self: end; color: var(--subtle); font-size: 11px; }

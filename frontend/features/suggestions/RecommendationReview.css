@@ -24,6 +24,7 @@
 
 .rec-review { margin-bottom: 20px; }
 
+.screen .rec-mode-note { margin-top: 2px; font-size: 12px; color: var(--subtle); }
 .rec-scenario { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
 .rec-scenario select {
   flex: 1;

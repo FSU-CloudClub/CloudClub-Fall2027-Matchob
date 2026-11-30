@@ -25,9 +25,11 @@ const SCENARIO_LABELS: Record<MockScenario, string> = {
 type RecommendationReviewProps = {
   /** Built from the resume, job description and supporting context. Null until those screens exist. */
   request: SuggestionsRequest | null;
+  /** Shown when there is no request yet (real API mode only). */
+  idleMessage?: string;
 };
 
-export function RecommendationReview({ request }: RecommendationReviewProps) {
+export function RecommendationReview({ request, idleMessage = 'Add a job description to get suggestions.' }: RecommendationReviewProps) {
   const isMock = suggestionsApi.mode === 'mock';
   const [scenario, setScenario] = useState<MockScenario | undefined>(undefined);
   const [load, setLoad] = useState<LoadState>({ status: 'idle' });
@@ -67,6 +69,9 @@ export function RecommendationReview({ request }: RecommendationReviewProps) {
       <h2 id="rec-review-title">Recommendation review</h2>
 
       {isMock && (
+        <p className="rec-mode-note">Sample mode: these results come from Matchob’s test data. Your resume and job description aren’t sent anywhere.</p>
+      )}
+      {isMock && (
         <div className="rec-scenario">
           <label htmlFor="rec-scenario">Sample</label>
           <select id="rec-scenario" value={scenario ?? ''} onChange={(event) => setScenario((event.target.value || undefined) as MockScenario | undefined)}>
@@ -77,7 +82,7 @@ export function RecommendationReview({ request }: RecommendationReviewProps) {
       )}
 
       {load.status === 'idle' && (
-        <div className="rec-state"><p>Add a job description to get suggestions for this resume.</p></div>
+        <div className="rec-state"><p>{idleMessage}</p></div>
       )}
 
       {load.status === 'loading' && (
