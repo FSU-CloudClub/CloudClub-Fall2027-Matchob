@@ -5,7 +5,8 @@ import type { AcceptedEntry } from './reviewLogic';
 
 // Accepted suggestions, ready to copy into the user's own resume. Matchob doesn't
 // edit or export resumes; this is the hand-off.
-export function AcceptedSummary({ entries }: { entries: AcceptedEntry[] }) {
+// `sample`: the entries come from sample data, so say so next to the copy buttons.
+export function AcceptedSummary({ entries, sample = false }: { entries: AcceptedEntry[]; sample?: boolean }) {
   const [status, setStatus] = useState('');
 
   async function copy(text: string, what: string) {
@@ -37,6 +38,9 @@ export function AcceptedSummary({ entries }: { entries: AcceptedEntry[] }) {
             </li>
           ))}
         </ul>
+      )}
+      {sample && entries.length > 0 && (
+        <p className="rec-accepted__note"><strong>Sample data:</strong> these weren’t written for your resume. Don’t paste them into it.</p>
       )}
       <p className="rec-accepted__status" role="status">{status}</p>
       <p className="rec-accepted__note">Saved {platform.sessionStoreLifetime}. Matchob doesn’t change your resume file; paste these into it yourself.</p>
