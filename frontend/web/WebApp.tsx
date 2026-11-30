@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { platform } from '@platform';
 import { Button } from '../components/Button';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -12,8 +12,8 @@ import { ResumeContextScreen } from '../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../pages/SupportingContextScreen';
 import { backendMode } from '../services/config';
 import { flowSteps } from '../utils/flow';
-import { FlowProvider } from '../utils/flowState';
-import { hasAcceptedPrivacy } from '../utils/privacy';
+import { FlowProvider, useFlow } from '../utils/flowState';
+import { hasAcceptedPrivacy, subscribePrivacy } from '../utils/privacy';
 
 function ExtensionOnlyScreen() {
   return (
@@ -55,10 +55,21 @@ function WebHeader({ onPrivacy }: { onPrivacy?: () => void }) {
 }
 
 export function WebApp({ authError }: { authError?: string }) {
+  return (
+    <FlowProvider>
+      <WebFlow authError={authError} />
+    </FlowProvider>
+  );
+}
+
+function WebFlow({ authError }: { authError?: string }) {
+  const { step, setStep } = useFlow();
   const [accepted, setAccepted] = useState(hasAcceptedPrivacy);
   const [showPrivacy, setShowPrivacy] = useState(false);
-  const [step, setStep] = useState(0);
   const Screen = steps[step]?.Screen ?? LandingScreen;
+
+  // Another tab accepted the notice or deleted the data.
+  useEffect(() => subscribePrivacy(setAccepted), []);
 
   if (!accepted) {
     const justDeleted = new URLSearchParams(window.location.search).has('deleted');
@@ -71,7 +82,6 @@ export function WebApp({ authError }: { authError?: string }) {
   }
 
   return (
-    <FlowProvider>
       <div className="web-shell">
         <WebHeader onPrivacy={() => setShowPrivacy(true)} />
         {authError && <p className="panel-error web-banner" role="alert">{authError}</p>}
@@ -105,6 +115,5 @@ export function WebApp({ authError }: { authError?: string }) {
           </main>
         </div>
       </div>
-    </FlowProvider>
   );
 }

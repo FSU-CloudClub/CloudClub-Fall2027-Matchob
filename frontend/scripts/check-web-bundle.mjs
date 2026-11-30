@@ -14,6 +14,8 @@ const PATTERNS = [
   /action\.setPopup/,
   /chrome\.runtime/,
   /matchob\.openIn/, // the extension-only "Open Matchob in" preference
+  // Side-panel UI (features/flow/) must not reach the web app.
+  /Open in side panel|Continue in side panel|Open Matchob in/,
 ];
 
 const hits = [];
