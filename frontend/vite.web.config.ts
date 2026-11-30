@@ -24,6 +24,9 @@ export default defineConfig({
       'dom-accessibility-api': here('./node_modules/dom-accessibility-api'),
     },
   },
+  // Dev only: the dependency pre-bundler turns 'pdf.worker.min.mjs?url' into the worker's
+  // code instead of a URL, so PDFs fail to parse under the dev server. Builds are unaffected.
+  optimizeDeps: { exclude: ['pdfjs-dist'] },
   server: {
     port: 5175,
     strictPort: true,

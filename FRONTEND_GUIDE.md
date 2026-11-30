@@ -335,6 +335,7 @@ Priority: **P0** = needed to demo against a real backend; **P1** = needed before
 - **Autofill:** contact fields only. `activeTab` resets when the page changes. Cross-origin iframes aren't supported.
 - Name and phone for autofill come from the profile only.
 - Skills and sections are found by a simple heading rule (PROVISIONAL). DOCX files can't be parsed.
+- **PDFs under the dev servers (fixed).** In dev, Vite's dependency pre-bundler turned `pdf.worker.min.mjs?url` into the worker's code instead of a URL, so every PDF failed with "couldn't read this PDF" (builds were fine). `optimizeDeps.exclude: ['pdfjs-dist']` in `wxt.config.ts` and `vite.web.config.ts` fixes it. **Verified** on `npm run dev:web` in headless Chrome: `alex.pdf` fails without the change and parses with it. Builds are byte-identical either way. **Not verified** inside the extension under `npm run dev` (the dev runner opens Chrome). If PDFs still fail there, test them with `npm run build`.
 - The privacy notice text is a draft.
 - **Popup and side panel:**
   - The popup closes when it loses focus, so "both open" only happens when you click the icon again while the side panel is open.

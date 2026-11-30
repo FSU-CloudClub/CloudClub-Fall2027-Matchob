@@ -27,6 +27,9 @@ export default defineConfig({
         'dom-accessibility-api': `${frontendModules}dom-accessibility-api`,
       },
     },
+    // Dev only: the dependency pre-bundler turns 'pdf.worker.min.mjs?url' into the worker's
+    // code instead of a URL, so PDFs fail to parse under `npm run dev`. Builds are unaffected.
+    optimizeDeps: { exclude: ['pdfjs-dist'] },
     server: {
       // The popup imports ../data (parser) and ../ai/fixtures (sample suggestions).
       fs: { allow: ['..'] },
