@@ -8,16 +8,22 @@ export default defineConfig({
   manifest: {
     name: 'Matchob',
     host_permissions: ['http://localhost/*', 'http://127.0.0.1/*'],
-    // storage: chrome.storage.session keeps the parsed resume in memory while the
-    // popup is closed. No install warning.
-    permissions: ['storage'],
     description: 'AI-powered resume tailoring',
+    // storage: chrome.storage.session keeps the parsed resume in memory while the
+    //   popup is closed.
+    // activeTab + scripting (from the Nick_fogarty branch): autofill injects a script
+    //   into the current tab only after the user clicks Matchob. No content scripts
+    //   are registered, and there's no <all_urls> or tabs permission.
+    permissions: ['storage', 'activeTab', 'scripting'],
   },
   vite: () => ({
     resolve: {
-      // The Data team's parser (../data/pdfParser.ts) imports pdfjs-dist. Resolve it
-      // from frontend/node_modules so the build doesn't need `npm ci` in data/.
-      alias: { 'pdfjs-dist': `${frontendModules}pdfjs-dist` },
+      // The Data team's code in ../data imports these packages. Resolve them from
+      // frontend/node_modules so the build doesn't need `npm ci` in data/.
+      alias: {
+        'pdfjs-dist': `${frontendModules}pdfjs-dist`,
+        'dom-accessibility-api': `${frontendModules}dom-accessibility-api`,
+      },
     },
     server: {
       // The popup imports ../data (parser) and ../ai/fixtures (sample suggestions).

@@ -4,13 +4,14 @@
     "strict": true,
     "jsx": "react-jsx",
     // `paths` replaces the generated list, so WXT's aliases are repeated here.
-    // pdfjs-dist is mapped for ../data/pdfParser.ts (see wxt.config.ts).
+    // pdfjs-dist and dom-accessibility-api are mapped for ../data (see wxt.config.ts).
     "paths": {
       "@": ["."], "@/*": ["./*"],
       "~": ["."], "~/*": ["./*"],
       "@@": ["."], "@@/*": ["./*"],
       "~~": ["."], "~~/*": ["./*"],
-      "pdfjs-dist/*": ["./node_modules/pdfjs-dist/*"]
+      "pdfjs-dist/*": ["./node_modules/pdfjs-dist/*"],
+      "dom-accessibility-api": ["./node_modules/dom-accessibility-api"]
     }
   }
 }
