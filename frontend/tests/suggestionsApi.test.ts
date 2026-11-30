@@ -71,6 +71,14 @@ describe('real mode', () => {
     expect(result.fallbackReason).toMatch(/WXT_SUGGESTIONS_API_URL/);
   });
 
+  it('falls back on the .env.example placeholder URL without sending anything', async () => {
+    const fetchImpl = vi.fn();
+    const result = await createRealSuggestionsApi({ baseUrl: 'https://<suggestions-api-id>.execute-api.<region>.amazonaws.com/<stage>', fetchImpl }).getSuggestions(request);
+    expect(result.origin).toBe('fallback');
+    expect(result.fallbackReason).toMatch(/not a valid URL/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('does not fall back when the request is cancelled', async () => {
     const controller = new AbortController();
     const fetchImpl = vi.fn(async () => { controller.abort(); throw new DOMException('Aborted', 'AbortError'); });
