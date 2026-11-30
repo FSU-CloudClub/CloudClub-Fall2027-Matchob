@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser';
 import { AppLayout } from '../../components/AppLayout';
 import { Button } from '../../components/Button';
 import { PrivacyScreen } from '../../features/privacy/PrivacyScreen';
+import { ProfileGate } from '../../features/profile/ProfileGate';
 import { ResumeVault } from '../../features/resumes/ResumeVault';
 import { JobDescriptionScreen } from '../../pages/JobDescriptionScreen';
 import { LandingScreen } from '../../pages/LandingScreen';
@@ -53,6 +54,7 @@ export function App() {
   return (
     <FlowProvider>
     <AppLayout defaultTheme="light">
+      <ProfileGate>
       {showPrivacy ? (
         <PrivacyScreen mode="manage" onClose={() => setShowPrivacy(false)} />
       ) : (
@@ -76,6 +78,7 @@ export function App() {
       {step === 0 && <button type="button" className="privacy-link" onClick={() => setShowPrivacy(true)}>Privacy &amp; your data</button>}
         </>
       )}
+      </ProfileGate>
     </AppLayout>
     </FlowProvider>
   );
