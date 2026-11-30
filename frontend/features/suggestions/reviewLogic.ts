@@ -97,15 +97,19 @@ export function acceptedText(item: ReviewItem, decision: Decision): string {
 
 // ── Saved decisions ─────────────────────────────────────────────────────────
 
-/** Stable key for one analysis (same job text + resume text → same key). FNV-1a, not a security hash. */
-export function analysisKey(analysis: Pick<Analysis, 'job_text' | 'resume_text'>): string {
+/** Short stable key for a string (FNV-1a + length). Not a security hash. */
+export function hashText(text: string): string {
   let hash = 0x811c9dc5;
-  const text = `${analysis.job_text}\u0000${analysis.resume_text}`;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return `${hash.toString(16).padStart(8, '0')}-${text.length}`;
+}
+
+/** Stable key for one analysis (same job text + resume text → same key). */
+export function analysisKey(analysis: Pick<Analysis, 'job_text' | 'resume_text'>): string {
+  return hashText(`${analysis.job_text}\u0000${analysis.resume_text}`);
 }
 
 const STATES: readonly string[] = ['pending', 'accepted', 'rejected'];

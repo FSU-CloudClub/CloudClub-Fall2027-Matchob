@@ -17,3 +17,8 @@ export function acceptPrivacy() {
 export function clearPrivacyAcceptance() {
   platform.localStore.remove(KEY);
 }
+
+/** Calls `onChange` when another open surface accepts the notice or deletes the data. */
+export function subscribePrivacy(onChange: (accepted: boolean) => void): () => void {
+  return platform.localStore.subscribe(KEY, () => onChange(hasAcceptedPrivacy()));
+}

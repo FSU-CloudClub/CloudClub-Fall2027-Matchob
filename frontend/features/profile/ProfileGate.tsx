@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type PropsWithChildren } from 'react';
 import { Button } from '../../components/Button';
 import { profileApi } from '../../services/profileApi';
+import { notifyProfileChanged, subscribeProfileChanged } from '../../utils/flowState';
 import { CreateProfileScreen } from './CreateProfileScreen';
 import './profile.css';
 
@@ -25,9 +26,13 @@ export function ProfileGate({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => { void check(); }, [check]);
+  // The other surface created or deleted the profile: check again.
+  useEffect(() => subscribeProfileChanged(() => { void check(); }), [check]);
 
   if (state.status === 'ready') return <>{children}</>;
-  if (state.status === 'missing') return <CreateProfileScreen onCreated={() => setState({ status: 'ready' })} />;
+  if (state.status === 'missing') {
+    return <CreateProfileScreen onCreated={() => { setState({ status: 'ready' }); notifyProfileChanged(); }} />;
+  }
 
   return (
     <section className="screen profile-gate" aria-labelledby="profile-gate-title" aria-busy={state.status === 'loading'}>
