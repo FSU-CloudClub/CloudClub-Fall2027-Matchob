@@ -1,6 +1,6 @@
 # Matchob frontend developer guide
 
-This guide describes the frontend **as it exists in this repository** (branch `frontend-completion`, based on `main` at `ca2b882`). Matchob helps people tailor a resume to a job posting without adding experience they don't have, and autofill job applications. The code is in [`frontend/`](frontend/), which builds a **Chrome extension** and a **web app** from the same React code. A fictional job application page for demos lives in [`demo-site/`](demo-site/).
+This guide describes the frontend **as it exists in this repository** (branch `frontend-round3`, based on `main` at `f694beb`, which includes PR #92). Matchob helps people tailor a resume to a job posting without adding experience they don't have, and autofill job applications. The code is in [`frontend/`](frontend/), which builds a **Chrome extension** and a **web app** from the same React code. A fictional job application page for demos lives in [`demo-site/`](demo-site/).
 
 **How to read the labels:** **Verified** means it was run and checked (how is stated). **Assumption** or **UNVERIFIED** means it wasn't, and says who can confirm.
 
@@ -28,21 +28,25 @@ Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo
 | **Web app** | Done (Vite build in `frontend/`): everything above except autofill | Web run on mocks, end to end |
 | **Mock mode** (no backend) | Done for both builds: profile, resumes, files in IndexedDB; suggestions from fixtures | Full flows with zero backend requests |
 | **Platform adapter (`@platform`)** | Done: shared code never imports `chrome.*`; build check enforces it | Bundle check + negative test |
-| Sign-in | **Stub only, disabled.** Web: Cognito Hosted UI + PKCE redirect; extension: placeholder | PKCE checked against the RFC 7636 test vector; never run against a real Cognito pool |
+| Sign-in | **Stub only, disabled.** Web: Cognito Hosted UI + PKCE redirect; extension: placeholder. **Extension ID pinned** (`dgdmadlibgpinhfhppjdfgjgjpbiodpc`, §8) so the callback URL is known | PKCE checked against the RFC 7636 test vector; never run against a real Cognito pool. Pinned ID verified by loading the build unpacked |
+| **Job title required** | Done. Blank or whitespace-only title disables Next (popup, side panel, web) with the reason shown; inline error on the field; the web step list can't skip past it | `npm test` + web dev server in headless Chrome |
+| **Autofill source note** | Done. Names the real source of each detail (profile or the resume file); mentions the resume only when it supplied something | `npm test` |
+| **PDFs under `npm run dev` / `dev:web`** | Fixed (§9 Known issues) | Headless Chrome on `dev:web`: fails before, parses after |
 | Demo job page (`demo-site/`) | Done | Browser checks |
 | Build checks | `build` / `build:mock` / `build:web` fail on names starting with `_` (Chromium won't load them); `build:web` also fails on extension-only APIs | Shown failing on bad input |
 
-All builds pass: `npm run check` (tsc), `npm run build`, `npm run build:mock`, `npm run build:web`. Each Round 2 commit also type-checks on its own. Browser checks ran on the built output:
+All builds pass: `npm run check` (tsc), `npm test`, `npm run build`, `npm run build:mock`, `npm run build:web`. Each Round 3 commit type-checks on its own, checked from a clean `npm ci`. Browser checks ran on the built output:
 - headless Chrome with fakes
 - the unpacked extension in **real Chrome loaded through `Extensions.loadUnpacked`**, the same path as **Load unpacked**
 
-The test scripts are not in the repo.
+`npm test` (Vitest, `frontend/tests/`) is in the repo. The browser probe scripts are not.
 
 ### Remaining
 
 | Item | Blocked on | Owner |
 | --- | --- | --- |
-| Real sign-in + deployed API URLs | Cognito decision; stack outputs; API CORS for the web origin | Carter |
+| Real sign-in + deployed API URLs | Cognito decision; stack outputs for the three APIs; CORS (Carter is adding it) | Carter |
+| Drop `age` from Create profile | Backend removes it from `POST /profile` first; the form keeps it until then | Carter, Tommy |
 | Real suggestions | Bedrock config not deployed yet, so live calls fail (the app shows sample data under a notice) | Carter |
 | Proper JD / context screens | — | Nalo |
 | Data team's resume JSON | Not in repo; `types/resumeData.ts` is PROVISIONAL | Data lead |
@@ -161,7 +165,7 @@ The Autofill step explains that autofill needs the extension.
 
 Until sign-in exists, `resumeApi.ts` refuses non-localhost API hosts.
 
-**Web sign-in (stub, off):** [`platform/auth/webCognito.ts`](frontend/platform/auth/webCognito.ts) implements the Cognito Hosted UI authorization-code flow with PKCE, using a normal page redirect. The callback URL to register is `WXT_WEB_AUTH_REDIRECT_URI`, which defaults to the app's own URL: `http://localhost:5175/` in dev and `https://<web host>/` when deployed. Token refresh is not implemented. **UNVERIFIED:** never run against a real user pool.
+**Web sign-in (stub, off):** [`platform/auth/webCognito.ts`](frontend/platform/auth/webCognito.ts) implements the Cognito Hosted UI authorization-code flow with PKCE, using a normal page redirect. The callback URL to register is `WXT_WEB_AUTH_REDIRECT_URI`, which defaults to the app's own URL: **`http://localhost:5175/`** for `npm run dev:web` and `npm run preview:web` (the port is fixed with `strictPort`), and `https://<web host>/` when deployed. Token refresh is not implemented. **UNVERIFIED:** never run against a real user pool.
 
 ## 5. Find your way around
 
@@ -258,7 +262,7 @@ flowchart LR
 | Profile, resumes, files (**mock mode**) | IndexedDB | IndexedDB | Delete my data |
 | Profile, resumes, files (**api mode**) | Backend (DynamoDB/S3) | Backend | Delete my data (`DELETE /profile`) |
 
-**Manifest permissions:** `storage`, `activeTab`, `scripting`, `sidePanel`; host permissions for localhost only. No content scripts, `<all_urls>` or `tabs`. A background service worker (`background.js`) exists only to apply the open-in preference and adds no permissions.
+**Manifest permissions:** `storage`, `activeTab`, `scripting`, `sidePanel`; host permissions for localhost only. No content scripts, `<all_urls>` or `tabs`. A background service worker (`background.js`) exists only to apply the open-in preference and adds no permissions. The manifest also carries a public `key` in every build except `--mode mock`, which pins the extension ID (§8).
 
 ## 7. Services
 
@@ -292,17 +296,31 @@ Priority: **P0** = needed to demo against a real backend; **P1** = needed before
 
 | Feature | Endpoint | Payload → response | Auth | Frontend today | Pri | What backend must do |
 | --- | --- | --- | --- | --- | --- | --- |
-| Sign-in | Cognito Hosted UI (`shared-template.yaml`) | Auth code + PKCE → ID token | — | Disabled stubs (web: redirect + PKCE; extension: placeholder) | P0 | Choose the extension approach. Register callback/logout URLs: **extension** `https://<extension-id>.chromiumapp.org/`; **web** `http://localhost:5175/` (dev) and `https://<web host>/`. Share pool ID, client ID, domain; create a test user |
-| **CORS for browser origins** | All three APIs (profile, resumes, suggestions) | — | — | — | **P0** | **The web app calls the APIs from a normal web origin, so each `AWS::Serverless::Api` needs a `Cors` block allowing the web origin(s), the `Authorization` and `Content-Type` headers, and `GET, POST, PUT, PATCH, DELETE, OPTIONS`.** Extension pages with host permissions don't need it. The uploads bucket also needs CORS for the web origin (PUT/GET) |
-| API URLs | Stack outputs | `ResumesApiUrl`, `ProfileApiUrl`, `SuggestionsApiUrl` | — | `.env.example` slots | P0 | Share deployed values |
+| Sign-in | Cognito Hosted UI (`shared-template.yaml`) | Auth code + PKCE → ID token | — | Disabled stubs (web: redirect + PKCE; extension: placeholder) | P0 | Choose the extension approach. Register callback/logout URLs: **extension** `https://dgdmadlibgpinhfhppjdfgjgjpbiodpc.chromiumapp.org/` (pinned ID, below); **web** `http://localhost:5175/` (dev) and `https://<web host>/`. Share pool ID, client ID, domain; create a test user |
+| **CORS for browser origins** | All three APIs (profile, resumes, suggestions) | — | — | — | **P0, in progress (Carter is adding it)** | **The web app calls the APIs from a normal web origin, so each `AWS::Serverless::Api` needs a `Cors` block allowing the web origin(s), the `Authorization` and `Content-Type` headers, and `GET, POST, PUT, PATCH, DELETE, OPTIONS`.** Extension pages with host permissions don't need it. The uploads bucket also needs CORS for the web origin (PUT/GET) |
+| API URLs | Stack outputs | **Three separate APIs:** `ResumesApiUrl`, `ProfileApiUrl`, `SuggestionsApiUrl` | — | `.env.example` has placeholder slots (`WXT_RESUMES_API_URL`, `WXT_PROFILE_API_URL`, `WXT_SUGGESTIONS_API_URL`); real values go in `.env.local` only | P0 | Share deployed values |
 | Host permissions (extension) | Manifest | execute-api, S3, amazoncognito hosts | — | localhost only | P0 | Confirm exact hosts/region |
 | Resume routes | `GET /resumes`, `POST /resumes/upload-url`, `PATCH`/`DELETE /resumes/{id}`, `GET /resumes/{id}/download-url` (all exist) | see `api-contracts.md` | `Authorization: <ID token>`; locally `X-Local-User` | Real (local) + mock | P0 | Fill `UploadBucketName` in `samconfig.toml` |
 | Profile read | `GET /profile` (exists) | → profile; 404 = none | Token | **Used by the profile gate** and autofill | P0 | — |
-| **Create profile** | `POST /profile` (exists) | `{firstname, lastname, email, phoneNumber, age (13–120, int), year (freshman…graduate), major, websites? (http/https list)}` → 201; 409 if exists | Token | **UI built** (Create profile screen) | P0 | Confirm these are final; **question: can `age` be dropped or made optional?** (§13). Frontend never sends a default age |
+| **Create profile** | `POST /profile` (exists) | `{firstname, lastname, email, phoneNumber, age (13–120, int), year (freshman…graduate), major, websites? (http/https list)}` → 201; 409 if exists | Token | **UI built** (Create profile screen) | P0 | **`age` removal pending (backend).** The form keeps asking for it, with a note, until `POST /profile` stops requiring it. The frontend never sends a default age. Then remove the field and its check in `profileValidation.ts` |
 | Update profile | `PUT /profile` (exists) | partial fields → profile | Token | Client only (no edit screen) | P2 | — |
 | Delete my data | `DELETE /profile` (exists) | → `{message}`; 404 = nothing | Token | Used; returns to Create profile | P1 | Known gap: if S3 cleanup fails after the profile is deleted, files remain and a retry returns 404 |
 | Suggestions | `POST /suggestions` (exists) | `{resumeText, jobDescription:{title, company?, text}, supportingContext?}` → `{suggestions:[{id, suggestion, reason}]}` (**settled**, `api-contracts.md`; no labels) | Token | Mock; api mode validates the reply and falls back to marked sample data on failure | P0 | **Bedrock config pending:** deploy `PromptArn`, `BedrockModelResourceArns`, `GuardrailId`, `GuardrailVersion` (empty in `samconfig.toml`). Until then real calls fail. Make the console prompt return exactly the contract shape |
 | Structured resume | **PROPOSED:** profile's `structuredJsonResume` (exists, always null) | — | Token | Parsed in browser only | P2 | Decide where structured resume data lives |
+
+### Extension ID (for the Cognito callback)
+
+The manifest `key` in [`wxt.config.ts`](frontend/wxt.config.ts) pins the extension ID, so every teammate's unpacked load has the same ID and the same callback URL:
+
+- **Extension ID:** `dgdmadlibgpinhfhppjdfgjgjpbiodpc`
+- **Callback / sign-out URL to register (extension):** `https://dgdmadlibgpinhfhppjdfgjgjpbiodpc.chromiumapp.org/` (what `chrome.identity.getRedirectURL()` returns for this ID)
+- **Web dev callback URL:** `http://localhost:5175/`
+
+**How the key was made:** a new RSA-2048 key pair generated with Node's `crypto.generateKeyPairSync`. The manifest holds the **public** key as base64 DER (SubjectPublicKeyInfo); it isn't a secret. The ID is the first 32 hex digits of the key's SHA-256, with `0–9a–f` mapped to `a–p`. The private key isn't in the repo, and loading unpacked never needs it. It's only needed to pack a `.crx` by hand. If it's lost, generate a new pair, update `key` and register the new URL.
+
+**Scope:** `key` is added in every build except `--mode mock`, so `npm run build`, `npm run dev` and `npm run build:web` (no manifest) are covered, and the mock build keeps its own ID. **Verified** by loading both builds unpacked into Chrome 158 at once (`Extensions.loadUnpacked`): the default build got `dgdmadlibgpinhfhppjdfgjgjpbiodpc`, the mock build got a different ID, both service workers started, and neither popup logged an error.
+
+**Teammates who loaded the default build before this change:** its ID changes once. Remove the old Matchob card in `chrome://extensions`, then **Load unpacked** again. Local test data in the old install (privacy acceptance, drafts) starts fresh. **Before a Chrome Web Store upload**, remove `key`: the store assigns its own.
 
 ## 9. Demo readiness
 
@@ -350,7 +368,7 @@ Setup: `npm run build:mock`, load `.output/chrome-mv3-mock/`, serve `demo-site/`
 2. **Create profile:** submit it empty to show the validation, then fill it in. Point out the age note.
 3. **Get Started → Vault → Upload new:** upload `alex.pdf`, then click its name to open the preview tab.
 4. **Next → Resume context:** contact, skills, sections.
-5. **Next → Job description:** paste the demo posting.
+5. **Next → Job description:** Next is disabled while the title is empty ("Add a job title to continue."). Type a title and paste the demo posting.
 6. Click **Open in side panel** in the popup header. The side panel opens on **Job description**, with the posting you pasted.
 7. Carry on in the side panel. **Next → Supporting context:** add a note.
 8. **Next → Review.** Point out the **"Sample data, live suggestions unavailable"** notice.
@@ -372,7 +390,7 @@ Setup: `npm run build:mock`, load `.output/chrome-mv3-mock/`, serve `demo-site/`
 ### Demo script: web, ~4 minutes
 Setup: `npm run build:web && npm run preview:web`, or deploy `.output/web/`. Open it in a fresh browser profile.
 
-Run steps 1–5, 7, 8 and 12 from the extension script. There's no side panel or "Open Matchob in" setting on the web. Also show:
+Run steps 1–5, 7, 8 and 12 from the extension script. Step 5: Next stays disabled until the job title has text. There's no side panel or "Open Matchob in" setting on the web. Also show:
 - the step list on the left
 - reloading the page on Review, which keeps the decisions
 - the **Auto-fill review** step, which explains that autofill needs the extension
@@ -394,7 +412,7 @@ Run steps 1–5, 7, 8 and 12 from the extension script. There's no side panel or
 ### Data
 - The frontend imports `data/pdfParser.ts`, `resumeContactExtractor.ts`, `formFieldDetector.ts` and `autofillEngine.ts` directly. **Keep `pdfjs-dist` (6.4.299) and `dom-accessibility-api` (0.7.1) in sync** with `frontend/package.json`.
 - The two `DetectedField` types differ. The adapter is in [`entrypoints/autofill-scan.ts`](frontend/entrypoints/autofill-scan.ts).
-- `data/autofillEngine.ts` has one type assertion added for the frontend's stricter tsconfig (no behavior change; your 81 tests pass). *Please review.*
+- `data/autofillEngine.ts` has one type assertion added for the frontend's stricter tsconfig (no behavior change; your 88 tests pass). *Please review.*
 - [`types/resumeData.ts`](frontend/types/resumeData.ts) is PROVISIONAL.
 
 ### Cloud / backend (Carter, Tommy)
@@ -429,14 +447,14 @@ Dependencies added on this branch, each pinned to a version that was already pre
 
 ## 13. Questions for the team
 
-- **Age field (backend, Carter/Tommy):** `POST /profile` requires `age` (13–120), but Matchob never uses it. Collecting age on a job-application tool is sensitive. **Can it be dropped or made optional?** Until then, the form asks for it with a note, and never sends a default.
-- **Sign-in:** Cognito Hosted UI with `chrome.identity` for the extension (no new packages, per `INTEGRATION_NEXT_STEPS.md`) or Amplify? The web stub uses a Hosted UI redirect. (Carter)
-- **CORS:** which web origins will the web app be served from? (Carter)
-- **`/suggestions` response shape:** AI contract vs `api-contracts.md`. (Duy, Carter)
+- **Age field (backend, Carter/Tommy):** decided: it goes. **Removal pending in the backend.** Until `POST /profile` stops requiring it, the form asks for it with a note and never sends a default.
+- **Sign-in:** Cognito Hosted UI with `chrome.identity` for the extension (no new packages, per `INTEGRATION_NEXT_STEPS.md`) or Amplify? The web stub uses a Hosted UI redirect. Callback URLs to register: `https://dgdmadlibgpinhfhppjdfgjgjpbiodpc.chromiumapp.org/` and `http://localhost:5175/` (§8). (Carter)
+- **CORS:** Carter is adding it. Which web origins will the web app be served from? `http://localhost:5175` for dev. (Carter)
+- ~~`/suggestions` response shape~~ **Settled:** `api-contracts.md`, `{suggestions:[{id, suggestion, reason}]}`, no labels (§7). Still pending: the Bedrock config deploy (Carter).
 - **Web hosting:** S3 + CloudFront or Amplify Hosting? (Carter)
 - **Data team's resume JSON**, and where it's stored (`structuredJsonResume`?).
 - **Privacy notice wording:** team review before real users.
-- **"Open Matchob in" preference (Frontend Lead):** keep it only if the manual toolbar and restart checks in §16 pass. Otherwise keep just the "Open in side panel" button.
+- ~~"Open Matchob in" preference~~ **Decided: kept.** The manual checks in §16 passed (open, close, switch back, survives a Chrome restart).
 
 ## 14. GitHub workflow
 
@@ -490,7 +508,7 @@ Use a normal (not headless) Chrome window. Build with `npm run build` (or `build
 4. Optional: in `chrome://extensions`, click **service worker** on the Matchob card and run `await chrome.action.getPopup({})`. **Expected:** `""`. Then run `(await chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick`. **Expected:** `true`.
 5. Set the preference back to **Popup**.
 
-If A3 or B3 fails, tell the Frontend Lead: per §13, the preference gets removed and only the **Open in side panel** button stays.
+**Result:** A and B passed (the Frontend Lead tested open, close, switch back, and surviving a Chrome restart), so the preference stays. Re-run them if `background.ts` or `surfacePreference.ts` changes.
 
 **C. Popup → side panel at the same step** (also automated; worth seeing once)
 1. In the popup, go to **Job description** and type a title.
