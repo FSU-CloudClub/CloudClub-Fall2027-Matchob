@@ -4,7 +4,7 @@ This guide describes the frontend **as it exists in this repository** (branch `f
 
 **How to read the labels:** **Verified** means it was run and checked (how is stated). **Assumption** or **UNVERIFIED** means it wasn't, and says who can confirm.
 
-Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo mode (no backend)](#3-demo-mode-no-backend) · [4. Web app](#4-web-app) · [5. Layout](#5-find-your-way-around) · [6. How it fits together](#6-how-the-pieces-interact) · [7. Services](#7-services) · [8. Backend integration checklist](#8-backend-integration-checklist) · [9. Demo readiness and scripts](#9-demo-readiness) · [10. Team integration notes](#10-integration-notes-for-other-teams) · [11. Making changes](#11-make-a-frontend-change) · [12. Commands](#12-commands) · [13. Questions for the team](#13-questions-for-the-team) · [14. GitHub workflow](#14-github-workflow) · [15. Troubleshooting](#15-troubleshooting)
+Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo mode (no backend)](#3-demo-mode-no-backend) · [4. Web app](#4-web-app) · [5. Layout](#5-find-your-way-around) · [6. How it fits together](#6-how-the-pieces-interact) · [7. Services](#7-services) · [8. Backend integration checklist](#8-backend-integration-checklist) · [9. Demo readiness and scripts](#9-demo-readiness) · [10. Team integration notes](#10-integration-notes-for-other-teams) · [11. Making changes](#11-make-a-frontend-change) · [12. Commands](#12-commands) · [13. Questions for the team](#13-questions-for-the-team) · [14. GitHub workflow](#14-github-workflow) · [15. Troubleshooting](#15-troubleshooting) · [16. Manual checks](#16-manual-checks-cant-be-automated-headless)
 
 ## 1. Status
 
@@ -23,6 +23,8 @@ Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo
 | Privacy notice + Delete my data | Done; now returns to the notice → Create profile | Web + both extension builds |
 | **New-user flow (create profile)** | Done. `GET /profile` 404 → Create profile → app | Real extension against a fake backend; web and mock extension on mocks |
 | Autofill (contact fields) | Done via the Data team's detector + engine | Real side panel in real Chrome on the demo page |
+| **One flow in popup and side panel** | Done. Both run the whole flow from shared state; the side panel opens on the popup's step; edits in one appear in the other live; Delete my data resets both | 33 checks in real Chrome (both surfaces open at once) |
+| **"Open in side panel" + "Open Matchob in" setting** | Done. Header button at every popup step; opt-in preference (default **Popup**) applied by a background worker | Preference state verified in real Chrome; **toolbar click and restart are manual checks** (§16) |
 | **Web app** | Done (Vite build in `frontend/`): everything above except autofill | Web run on mocks, end to end |
 | **Mock mode** (no backend) | Done for both builds: profile, resumes, files in IndexedDB; suggestions from fixtures | Full flows with zero backend requests |
 | **Platform adapter (`@platform`)** | Done: shared code never imports `chrome.*`; build check enforces it | Bundle check + negative test |
@@ -142,19 +144,22 @@ Until sign-in exists, `resumeApi.ts` refuses non-localhost API hosts.
 ```text
 frontend/
 ├── entrypoints/          # extension only
-│   ├── popup/            # App.tsx: privacy → ProfileGate → steps; style.css: shared styles + theme variables
-│   ├── sidepanel/        # autofill panel
+│   ├── popup/            # mounts ExtensionFlowApp (surface="popup"); style.css: shared styles + theme variables
+│   ├── sidepanel/        # mounts ExtensionFlowApp (surface="sidepanel")
 │   ├── resume-preview/   # PDF preview tab
+│   ├── background.ts     # service worker: applies the "Open Matchob in" preference to the toolbar icon
 │   └── autofill-scan.ts  # injected into a job page on click
 ├── web/                  # web app only: index.html, resume-preview.html, WebApp.tsx, web.css
 ├── platform/             # the ONLY place for browser-specific code
 │   ├── types.ts          # Platform interface (storage, preview, clipboard, auth, capabilities)
 │   ├── extension.ts      # wxt/browser implementation (aliased as @platform by WXT)
 │   ├── web.ts            # localStorage/sessionStorage/window.open (aliased by vite.web.config.ts)
+│   ├── surfacePreference.ts # extension only: read/apply "Open Matchob in" (action.setPopup + sidePanel.setPanelBehavior)
 │   └── auth/             # AuthAdapter; webCognito.ts (stub, off); extensionStub.ts
 ├── components/           # AppLayout, Button, ThemeToggle
 ├── pages/                # flow screens
 ├── features/
+│   ├── flow/             # extension only: ExtensionFlowApp (one flow for popup + side panel), SurfacePreference
 │   ├── resumes/          # Vault, upload, tags/rename, delete, preview/download
 │   ├── profile/          # ProfileGate + CreateProfileScreen
 │   ├── suggestions/      # review, reviewLogic.ts (rules + saved decisions), AcceptedSummary
@@ -173,11 +178,36 @@ frontend/
 **Rules:**
 - Components never call `fetch` or `chrome.*`, and never import fixtures; they go through `services/` and `@platform`.
 - Shared code never imports `wxt/browser`; `build:web` fails if extension APIs reach the web bundle.
-- Extension-only code (`services/autofill.ts`, `features/autofill/`, `entrypoints/`) is never imported by `web/`.
+- Extension-only code (`services/autofill.ts`, `features/autofill/`, `features/flow/`, `entrypoints/`) is never imported by `web/`. `build:web` also fails if side-panel UI text reaches the web bundle.
 
 ## 6. How the pieces interact
 
-**Flow (both builds):** privacy notice → **profile check** (`GET /profile`; 404 → Create profile) → landing → Resume Vault → Resume context → job description → supporting context → recommendation review → autofill (extension: side panel; web: extension-only message).
+**Flow (every surface):** privacy notice → **profile check** (`GET /profile`; 404 → Create profile) → landing → Resume Vault → Resume context → job description → supporting context → recommendation review → autofill.
+
+The last step differs by surface:
+- **Side panel:** runs autofill next to the job page.
+- **Popup:** hands off to the side panel.
+- **Web:** shows an extension-only message.
+
+### Popup and side panel: one flow
+- **Same component, same state.** Both mount `ExtensionFlowApp` with their own `FlowProvider`, and the providers stay in sync through storage events. The current step, drafts, sample choice, resume, analysis and decisions are shared. Each surface follows changes made in the other while both are open:
+  - `localStorage` changes arrive through the `storage` event.
+  - `chrome.storage.session` changes arrive through `onChanged`.
+- **Either can be the starting point.** Opening the side panel first runs the whole flow from the privacy notice.
+- **"Open in side panel"** appears in the popup header at every step:
+  1. It saves the step.
+  2. It calls `sidePanel.open()` inside the click handler, because Chrome requires a user gesture.
+  3. It closes the popup.
+
+  The side panel opens on the same step. On Review, the popup's **Autofill in side panel** does the same thing for the autofill step.
+- **Writes:** only local edits are written. Values that arrive from the other surface are never written back, and each draft edit merges into the latest stored draft. When both surfaces change the same thing at the same moment, the last write wins.
+- **Delete my data** in either surface sends both back to the privacy notice and clears the step, drafts, resume, analysis and decisions.
+- **"Open Matchob in: Popup / Side panel"** sits on the landing step, extension only. The default is **Popup**, so nothing changes unless a user opts in.
+  - **Side panel:** `action.setPopup({ popup: '' })` plus `sidePanel.setPanelBehavior({ openPanelOnActionClick: true })`. A default popup takes priority over `openPanelOnActionClick`, so the popup has to be cleared.
+  - **Popup:** restores both.
+  - The preference is stored in `chrome.storage.local`, because the service worker can't read `localStorage`. `entrypoints/background.ts` reapplies it on install, at browser startup and on every change. It needs no new permission.
+  - **Verified in Chrome 158:** both settings apply and read back. The worker alone applies them when the stored value changes, and restores them.
+  - **Not verifiable headless:** the toolbar icon click itself, and whether the setting survives a browser restart (§16).
 
 ```mermaid
 flowchart LR
@@ -196,12 +226,13 @@ flowchart LR
 
 | Data | Extension | Web | Cleared by |
 | --- | --- | --- | --- |
-| Privacy acceptance, JD/context drafts, theme | `localStorage` (extension origin) | `localStorage` | Delete my data (drafts, acceptance) |
-| Parsed resume text, suggestion decisions | `chrome.storage.session` (memory, until the browser closes) | `sessionStorage` (until the tab closes) | Delete my data, or closing the browser/tab |
+| Privacy acceptance, current step, JD/context drafts, sample choice, theme | `localStorage` (extension origin, shared by popup and side panel) | `localStorage` | Delete my data (all but theme) |
+| "Open Matchob in" preference | `chrome.storage.local` | — | Not cleared: it's a UI setting, like the theme |
+| Parsed resume text, **stored analysis** (keyed by a hash of resume + job text + context), suggestion decisions | `chrome.storage.session` (memory, until the browser closes) | `sessionStorage` (until the tab closes) | Delete my data, or closing the browser/tab; the analysis is also replaced when its inputs change |
 | Profile, resumes, files (**mock mode**) | IndexedDB | IndexedDB | Delete my data |
 | Profile, resumes, files (**api mode**) | Backend (DynamoDB/S3) | Backend | Delete my data (`DELETE /profile`) |
 
-**Manifest permissions:** `storage`, `activeTab`, `scripting`, `sidePanel`; host permissions for localhost only. No content scripts, `<all_urls>` or `tabs`.
+**Manifest permissions:** `storage`, `activeTab`, `scripting`, `sidePanel`; host permissions for localhost only. No content scripts, `<all_urls>` or `tabs`. A background service worker (`background.js`) exists only to apply the open-in preference and adds no permissions.
 
 ## 7. Services
 
@@ -246,6 +277,17 @@ Priority: **P0** = needed to demo against a real backend; **P1** = needed before
   - no backend requests; no horizontal scroll at phone width
 - **Extension, mock build (real Chrome):** the same flow, including the preview tab, a decision kept across popup reopen in `chrome.storage.session`, and Delete my data. Zero backend requests.
 - **Extension, default build (real Chrome, fake backend server):** new user → Create profile (`POST` received with the typed age) → Vault works; an existing user skips Create profile. Popup, preview tab, the real side panel opened from the popup, scan (28 fields, 5 sensitive skipped) and fill on the demo page.
+- **Popup and side panel together (real Chrome, mock build), with both surfaces open at once:**
+  - starting in the side panel: accepting the notice and creating a profile there moves the popup on live
+  - the side panel follows the popup's step and typed job text, and the popup follows the side panel's step and context
+  - **Open in side panel** keeps the step
+  - both show the review from one stored analysis, and accepting in either updates the other
+  - new job text replaces the stored analysis
+  - **Autofill in side panel** lands on step 7, while the popup shows the hand-off card
+  - Delete my data in the side panel sends both back to the notice
+  - idle surfaces exchange no storage events
+  - the preference applies and restores
+- **Not automated:** the toolbar-icon click with the side panel preference, and a browser restart (§16).
 - **Not run against the real `dev.py`** (no Docker on the test machine), Cognito or Bedrock.
 
 ### Known issues and limits
@@ -256,6 +298,10 @@ Priority: **P0** = needed to demo against a real backend; **P1** = needed before
 - Name and phone for autofill come from the profile only.
 - Skills and sections are found by a simple heading rule (PROVISIONAL). DOCX files can't be parsed.
 - The privacy notice text is a draft.
+- **Popup and side panel:**
+  - The popup closes when it loses focus, so "both open" only happens when you click the icon again while the side panel is open.
+  - If both surfaces change the same thing at once, the last write wins: a draft field, or the set of decisions.
+  - The side panel follows the popup's step, by design. Navigating in one moves the other.
 - **Data team's `data/upload_s3.test.ts` has 7 failing tests** (same on `main`; it tests the old mock uploader).
 
 ### Demo script: extension (no backend), ~6 minutes
@@ -265,24 +311,27 @@ Setup: `npm run build:mock`, load `.output/chrome-mv3-mock/`, serve `demo-site/`
 2. **Create profile:** submit it empty to show the validation, then fill it in. Point out the age note.
 3. **Get Started → Vault → Upload new:** upload `alex.pdf`, then click its name to open the preview tab.
 4. **Next → Resume context:** contact, skills, sections.
-5. **Next → Job description:** paste the demo posting. **Next → Supporting context:** a note.
-6. **Next → Review** (sample):
+5. **Next → Job description:** paste the demo posting.
+6. Click **Open in side panel** in the popup header. The side panel opens on **Job description**, with the posting you pasted.
+7. Carry on in the side panel. **Next → Supporting context:** add a note.
+8. **Next → Review** (sample):
    - Supported: shows the highlighted evidence; accept it.
    - Needs Confirmation: tick "accurate", then accept.
    - Unsupported: blocked; edit out "Kubernetes", tick the box, accept.
    - Missing: dismiss it.
    - The Accepted suggestions summary updates; click **Copy all**.
-7. Close and reopen the popup, go back to Review: the decisions are still there.
-8. Switch to the demo job tab, click the Matchob icon → **Open side panel**:
-   - Confirm your details.
-   - Click **Scan this page** (28 fields, sensitive ones left alone).
-   - Click **Fill**.
-9. Landing page → **Privacy & your data → Delete my data** → back to the notice, then Create profile.
+9. Click the Matchob icon to open the popup next to the side panel. It's on Review with the same decisions. Accept something in one and watch the other update.
+10. Switch to the demo job tab. In the side panel, **Next → Auto-fill review**:
+    - Confirm your details.
+    - Click **Scan this page** (28 fields, sensitive ones left alone).
+    - Click **Fill**.
+11. Optional, on the landing step: set **Open Matchob in → Side panel**. The toolbar icon now opens the side panel. Set it back to **Popup** afterwards.
+12. Landing step → **Privacy & your data → Delete my data**. Both surfaces go back to the notice, then Create profile.
 
 ### Demo script: web, ~4 minutes
 Setup: `npm run build:web && npm run preview:web`, or deploy `.output/web/`. Open it in a fresh browser profile.
 
-Run steps 1–6 and 9 from the extension script. Also show:
+Run steps 1–5, 7, 8 and 12 from the extension script. There's no side panel or "Open Matchob in" setting on the web. Also show:
 - the step list on the left
 - reloading the page on Review, which keeps the decisions
 - the **Auto-fill review** step, which explains that autofill needs the extension
@@ -343,6 +392,7 @@ Dependencies added on this branch, each pinned to a version that was already pre
 - **Web hosting:** S3 + CloudFront or Amplify Hosting? (Carter)
 - **Data team's resume JSON**, and where it's stored (`structuredJsonResume`?).
 - **Privacy notice wording:** team review before real users.
+- **"Open Matchob in" preference (Frontend Lead):** keep it only if the manual toolbar and restart checks in §16 pass. Otherwise keep just the "Open in side panel" button.
 
 ## 14. GitHub workflow
 
@@ -372,3 +422,29 @@ If your branch conflicts with newer `main`: `git fetch origin && git merge origi
 | Web preview doesn't open | Allow pop-ups for the site |
 | Autofill: "Matchob can't read this page yet" | Click the Matchob icon on the job tab first, then scan |
 | Changes don't appear | Rebuild, **Reload** the extension card, reopen the popup |
+| Toolbar icon opens the side panel, but you want the popup | Landing step → **Open Matchob in → Popup**. Or remove `matchob.openIn` from the extension's `chrome.storage.local` and reload the extension |
+| "Open in side panel" does nothing | It must be clicked directly: Chrome only opens the side panel from a user click. Needs Chrome 116+ |
+| Popup and side panel disagree | Only while one is mid-edit; they settle on the last write. Reopen either one to reload the shared state |
+
+## 16. Manual checks (can't be automated headless)
+
+Use a normal (not headless) Chrome window. Build with `npm run build` (or `build:mock`) and load the output with **Load unpacked**.
+
+**A. Toolbar icon with the side panel preference**
+1. Click the Matchob icon. The **popup** opens: the default is Popup.
+2. In the popup, accept the notice and create a profile if asked. On the landing step, set **Open Matchob in → Side panel**. You should see "Saved. Clicking the Matchob icon now opens the side panel."
+3. Click somewhere else to close the popup, then click the Matchob icon again. **Expected:** the side panel opens on the step you were on, and no popup appears. Click the icon again: **expected:** the side panel closes (`openPanelOnActionClick` toggles it).
+4. In the side panel, on the landing step, set **Open Matchob in → Popup**. Click the icon. **Expected:** the popup opens again.
+
+**B. Preference survives a browser restart**
+1. Set **Open Matchob in → Side panel** as in A.
+2. Quit Chrome completely (all windows), then start it again.
+3. Click the Matchob icon. **Expected:** the side panel opens. The background worker reapplies the preference at startup (`runtime.onStartup`), so this should hold even if Chrome drops `action.setPopup` on restart.
+4. Optional: in `chrome://extensions`, click **service worker** on the Matchob card and run `await chrome.action.getPopup({})`. **Expected:** `""`. Then run `(await chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick`. **Expected:** `true`.
+5. Set the preference back to **Popup**.
+
+If A3 or B3 fails, tell the Frontend Lead: per §13, the preference gets removed and only the **Open in side panel** button stays.
+
+**C. Popup → side panel at the same step** (also automated; worth seeing once)
+1. In the popup, go to **Job description** and type a title.
+2. Click **Open in side panel**. **Expected:** the popup closes, and the side panel opens on "Job description · 4 of 7" with your title.
