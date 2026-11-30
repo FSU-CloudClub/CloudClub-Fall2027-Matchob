@@ -5,10 +5,20 @@ Description: Resumes service - uploads bucket, API, and resumes Lambda
 Parameters:
   UploadBucketName:
     Type: String
+  # "true" when UploadBucketName is an existing bucket this stack already owns under a
+  # generated name (the first dev deploy). BucketName is then left unset, because adding
+  # it would make CloudFormation replace the bucket.
+  KeepExistingBucket:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
   UserPoolArn:
     Type: String
   UsersTableName:
     Type: String
+
+Conditions:
+  SetBucketName: !Equals [!Ref KeepExistingBucket, "false"]
 
 Globals:
   Function:
@@ -40,7 +50,7 @@ Resources:
   UploadBucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Ref UploadBucketName
+      BucketName: !If [SetBucketName, !Ref UploadBucketName, !Ref AWS::NoValue]
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
