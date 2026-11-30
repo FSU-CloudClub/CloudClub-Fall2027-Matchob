@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { platform } from '@platform';
 import { Button } from '../components/Button';
 import { resumeApi } from '../services/resumeApi';
 import { getResumeFile } from '../services/resumeFiles';
@@ -50,7 +51,7 @@ export function ResumeContextScreen() {
     <section className="screen resume-context" aria-labelledby="resume-context-title" aria-busy={busy}>
       <p className="eyebrow">Resume context</p>
       <h2 id="resume-context-title">What Matchob will use</h2>
-      <p>Matchob reads this resume’s text for suggestions and autofill. It stays in this browser’s memory until you close the browser.</p>
+      <p>Matchob reads this resume’s text for suggestions{platform.capabilities.autofill ? ' and autofill' : ''}. It’s kept {platform.sessionStoreLifetime}.</p>
 
       <div className="resume-context-picker">
         <label htmlFor="resume-context-select">Resume</label>

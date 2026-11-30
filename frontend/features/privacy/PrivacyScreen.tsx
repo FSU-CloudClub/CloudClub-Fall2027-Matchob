@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { platform } from '@platform';
 import { Button } from '../../components/Button';
+import { backendMode } from '../../services/config';
 import { deleteProfile } from '../../services/profileApi';
 import { clearFlowData } from '../../utils/flowState';
 import { acceptPrivacy, clearPrivacyAcceptance } from '../../utils/privacy';
@@ -7,14 +9,17 @@ import '../resumes/ResumeVault.css'; // Reuses the resume delete dialog styles.
 import './PrivacyScreen.css';
 
 // DRAFT notice text: written to match what the code does today. The team should
-// review it before any real users (see docs/frontend-status.md).
+// review it before any real users (see FRONTEND_GUIDE.md §13).
 function PrivacyNotice() {
   return (
     <div className="privacy-notice">
+      {backendMode === 'mock' && (
+        <p className="privacy-demo">Demo mode: no server is used. Your profile and resumes are stored only in this browser.</p>
+      )}
       <h3>What Matchob stores</h3>
       <ul>
-        <li><strong>On Matchob’s servers:</strong> the resume files you upload, with their names and tags, linked to your account.</li>
-        <li><strong>On this device:</strong> your job description and notes drafts, and the text of the resume you chose. The resume text is kept in memory and cleared when you close the browser.</li>
+        <li><strong>On Matchob’s servers:</strong> your profile (name, email, phone, age, year, major, websites) and the resume files you upload, with their names and tags.</li>
+        <li><strong>On this device:</strong> your job description and notes drafts. The text of the resume you chose and your accepted or rejected suggestions are kept {platform.sessionStoreLifetime}.</li>
       </ul>
       <h3>When you ask for suggestions</h3>
       <ul>
@@ -24,7 +29,7 @@ function PrivacyNotice() {
       </ul>
       <h3>Autofill</h3>
       <ul>
-        <li>Autofill only runs when you click it, only on the page you’re on, and you review every field before submitting.</li>
+        <li>Autofill (browser extension only) runs only when you click it, only on the page you’re on, and you review every field before submitting.</li>
       </ul>
       <h3>Your choices</h3>
       <ul>

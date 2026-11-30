@@ -1,14 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
-import { browser } from 'wxt/browser';
+import { platform } from '@platform';
 import type { SuggestionsRequest } from '../types/analysis';
 import type { ParsedResume } from '../types/resumeData';
 
-// Shared state for the popup's Resume → Resume context → Job description →
-// Context → Review flow. The popup closes whenever it loses focus, so state is
-// saved between openings:
-// - Job description and context drafts: localStorage (not personal resume data).
-// - Parsed resume: chrome.storage.session, which stays in memory, is never written
-//   to disk, and is cleared when the browser closes. Memory only if unavailable.
+// Shared state for the Resume → Resume context → Job description → Context →
+// Review flow (extension popup and web app). The popup closes whenever it loses
+// focus, so state is saved between openings:
+// - Job description and context drafts: platform.localStore (not personal resume data).
+// - Parsed resume and suggestion decisions: platform.sessionStore (extension:
+//   chrome.storage.session, memory only; web: sessionStorage, this tab only).
+
+/** Every sessionStore key this app writes starts with this. */
+export const SESSION_PREFIX = 'matchob.';
 
 export const LIMITS = { title: 200, company: 200, jobText: 20000, supportingContext: 2000, resumeText: 20000 } as const;
 
@@ -33,54 +36,37 @@ const RESUME_KEY = 'matchob.currentResume';
 const EMPTY_JOB: JobDraft = { title: '', company: '', text: '' };
 
 function readDraft(): Pick<FlowState, 'jobDescription' | 'supportingContext'> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
-    if (raw && typeof raw === 'object') {
-      const job = raw.jobDescription ?? {};
-      return {
-        jobDescription: {
-          title: typeof job.title === 'string' ? job.title : '',
-          company: typeof job.company === 'string' ? job.company : '',
-          text: typeof job.text === 'string' ? job.text : '',
-        },
-        supportingContext: typeof raw.supportingContext === 'string' ? raw.supportingContext : '',
-      };
-    }
-  } catch {
-    // Storage may be unavailable or hold bad JSON; start empty.
+  const raw = platform.localStore.get<{ jobDescription?: Partial<JobDraft>; supportingContext?: unknown }>(DRAFT_KEY);
+  if (raw && typeof raw === 'object') {
+    const job = raw.jobDescription ?? {};
+    return {
+      jobDescription: {
+        title: typeof job.title === 'string' ? job.title : '',
+        company: typeof job.company === 'string' ? job.company : '',
+        text: typeof job.text === 'string' ? job.text : '',
+      },
+      supportingContext: typeof raw.supportingContext === 'string' ? raw.supportingContext : '',
+    };
   }
   return { jobDescription: EMPTY_JOB, supportingContext: '' };
 }
 
-function sessionStore() {
-  try { return browser?.storage?.session ?? null; } catch { return null; }
-}
-
-/** The parsed resume saved for this browser session, or null. */
+/** The parsed resume saved for this session, or null. */
 export async function readSessionResume(): Promise<ParsedResume | null> {
-  const store = sessionStore();
-  if (!store) return null;
-  try {
-    const value = (await store.get(RESUME_KEY))[RESUME_KEY] as ParsedResume | undefined;
-    return value?.schema === 'provisional-1' ? value : null;
-  } catch {
-    return null;
-  }
+  const value = await platform.sessionStore.get<ParsedResume>(RESUME_KEY);
+  return value?.schema === 'provisional-1' ? value : null;
 }
 
 async function writeSessionResume(resume: ParsedResume | null) {
-  const store = sessionStore();
-  if (!store) return;
-  try {
-    if (resume) await store.set({ [RESUME_KEY]: resume });
-    else await store.remove(RESUME_KEY);
-  } catch { /* memory only */ }
+  if (resume) await platform.sessionStore.set(RESUME_KEY, resume);
+  else await platform.sessionStore.remove(RESUME_KEY);
 }
 
 /** Removes everything this flow saved on the device (used by delete-my-data). */
 export async function clearFlowData() {
-  try { localStorage.removeItem(DRAFT_KEY); } catch { /* nothing saved */ }
-  await writeSessionResume(null);
+  platform.localStore.remove(DRAFT_KEY);
+  // Parsed resume and saved suggestion decisions.
+  await platform.sessionStore.removeByPrefix(SESSION_PREFIX);
 }
 
 /** The POST /suggestions body, or null while a required part is missing. */
@@ -116,7 +102,7 @@ export function FlowProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* not persisted */ }
+    platform.localStore.set(DRAFT_KEY, draft);
   }, [draft]);
 
   const setJobDescription = useCallback((patch: Partial<JobDraft>) => {

@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react';
-import { browser } from 'wxt/browser';
+import { platform } from '@platform';
 import { PDFDocument } from 'pdf-lib';
 import type { Resume } from '../../types';
 import { downloadResume, getResumeFile } from '../../services/resumeFiles';
 import { Button } from '../../components/Button';
 
-export async function openResumePreview(resume: Resume) {
-  const url = new URL(browser.runtime.getURL('/resume-preview.html'));
-  url.searchParams.set('id', resume.id);
-  url.searchParams.set('name', resume.name);
-  await browser.tabs.create({ url: url.href });
+export function openResumePreview(resume: Resume) {
+  return platform.openResumePreview(resume);
 }
 
 export function ResumeFileActions({ resume, showPreview = true }: { resume: Resume; showPreview?: boolean }) {

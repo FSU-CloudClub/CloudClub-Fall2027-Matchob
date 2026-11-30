@@ -1,0 +1,52 @@
+import { browser } from 'wxt/browser';
+import { extensionAuth } from './auth/extensionStub';
+import { copyTextToClipboard, createLocalStore, type Platform, type SessionStore } from './types';
+
+// Extension implementation (aliased as '@platform' by wxt.config.ts).
+
+// chrome.storage.session: in memory, never written to disk, cleared when the browser closes.
+// Falls back to memory only if unavailable.
+const memory = new Map<string, unknown>();
+const session = () => { try { return browser?.storage?.session ?? null; } catch { return null; } };
+
+const sessionStore: SessionStore = {
+  async get<T>(key: string) {
+    const store = session();
+    if (!store) return (memory.get(key) as T | undefined) ?? null;
+    try { return ((await store.get(key))[key] as T | undefined) ?? null; } catch { return null; }
+  },
+  async set(key, value) {
+    const store = session();
+    if (!store) { memory.set(key, value); return; }
+    try { await store.set({ [key]: value }); } catch { memory.set(key, value); }
+  },
+  async remove(key) {
+    memory.delete(key);
+    try { await session()?.remove(key); } catch { /* nothing saved */ }
+  },
+  async removeByPrefix(prefix) {
+    for (const key of [...memory.keys()]) if (key.startsWith(prefix)) memory.delete(key);
+    const store = session();
+    if (!store) return;
+    try {
+      const keys = Object.keys(await store.get(null)).filter((k) => k.startsWith(prefix));
+      if (keys.length) await store.remove(keys);
+    } catch { /* nothing saved */ }
+  },
+};
+
+export const platform: Platform = {
+  kind: 'extension',
+  capabilities: { autofill: true },
+  localStore: createLocalStore(),
+  sessionStore,
+  sessionStoreLifetime: 'until you close the browser',
+  async openResumePreview(resume) {
+    const url = new URL(browser.runtime.getURL('/resume-preview.html'));
+    url.searchParams.set('id', resume.id);
+    url.searchParams.set('name', resume.name);
+    await browser.tabs.create({ url: url.href });
+  },
+  copyText: copyTextToClipboard,
+  auth: extensionAuth,
+};

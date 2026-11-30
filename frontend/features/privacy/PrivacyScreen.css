@@ -7,6 +7,7 @@
   background: var(--glass-card);
   font-size: 12.5px;
 }
+.privacy-notice .privacy-demo { margin: 12px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--glass-surface); color: var(--text); font-size: 12px; }
 .privacy-notice h3 { margin: 12px 0 4px; font-size: 13px; }
 .privacy-notice ul { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.45; }
 .privacy-notice li + li { margin-top: 4px; }

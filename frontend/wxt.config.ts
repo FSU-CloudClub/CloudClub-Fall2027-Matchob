@@ -21,6 +21,8 @@ export default defineConfig({
       // The Data team's code in ../data imports these packages. Resolve them from
       // frontend/node_modules so the build doesn't need `npm ci` in data/.
       alias: {
+        // Shared code imports '@platform'; the web build points it at platform/web.ts.
+        '@platform': fileURLToPath(new URL('./platform/extension.ts', import.meta.url)),
         'pdfjs-dist': `${frontendModules}pdfjs-dist`,
         'dom-accessibility-api': `${frontendModules}dom-accessibility-api`,
       },
