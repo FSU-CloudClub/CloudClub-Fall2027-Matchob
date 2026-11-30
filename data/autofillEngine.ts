@@ -117,7 +117,9 @@ export function matchFields(
       return result("review", "Field metadata has conflicting meanings.");
     }
 
-    const key = [...candidates][0];
+    // Exactly one candidate here (checked above); the assertion only satisfies
+    // stricter configs such as the frontend's noUncheckedIndexedAccess.
+    const key = [...candidates][0] as ContactKey;
     const expectedKey = type === "email" ? "email"
       : type === "tel" ? "phoneNumber" : null;
     if (expectedKey && key !== expectedKey) {
