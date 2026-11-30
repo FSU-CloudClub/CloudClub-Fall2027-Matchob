@@ -1,0 +1,46 @@
+.resume-context-picker { display: grid; gap: 5px; margin-top: 14px; font-size: 13px; }
+.resume-context-picker label { font-weight: 650; }
+.resume-context-row { display: flex; gap: 6px; }
+.resume-context-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--glass-surface);
+  color: var(--text);
+  font: inherit;
+}
+.resume-context-row .button { padding: 7px 12px; font-size: 12px; }
+
+.screen .resume-context-muted,
+.screen .resume-context-note { color: var(--subtle); font-size: 12px; }
+.screen .resume-context-note { margin-top: 6px; }
+.screen .resume-context-error { margin-top: 8px; color: #a43b2f; font-size: 12px; }
+:root[data-theme='dark'] .screen .resume-context-error { color: #ffa294; }
+
+.resume-context-empty,
+.resume-context-current {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass-card);
+}
+.resume-context-current { display: grid; gap: 3px; font-size: 13px; }
+.resume-context-current span { color: var(--subtle); font-size: 12px; }
+.resume-context-current .button { justify-self: start; margin-top: 6px; padding: 6px 10px; font-size: 12px; }
+
+.resume-context-details h3 { margin: 16px 0 6px; font-size: 13px; }
+.resume-context-contact { display: grid; gap: 4px; margin: 0; font-size: 12px; }
+.resume-context-contact div { display: flex; justify-content: space-between; gap: 10px; }
+.resume-context-contact dt { color: var(--subtle); }
+.resume-context-contact dd { margin: 0; overflow-wrap: anywhere; text-align: right; }
+
+.resume-context-skills { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.resume-context-skills li { padding: 3px 8px; border: 1px solid var(--glass-border); border-radius: 999px; font-size: 11px; }
+
+.resume-context-sections { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.resume-context-sections summary { cursor: pointer; font-weight: 650; }
+.resume-context-sections summary span { color: var(--subtle); font-weight: 400; }
+.resume-context-sections details ul { margin: 6px 0 4px; padding-left: 16px; color: var(--muted); line-height: 1.45; }

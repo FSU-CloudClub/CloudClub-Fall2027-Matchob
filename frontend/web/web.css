@@ -1,0 +1,63 @@
+/* Web app layout. Shared styles and theme variables come from entrypoints/popup/style.css. */
+body.web-page { background: var(--page-bg); }
+.web-shell { min-height: 100dvh; }
+
+.web-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.web-header strong { font-size: 16px; }
+.web-demo-tag {
+  padding: 3px 8px;
+  border: 1px solid var(--glass-gold-border);
+  border-radius: 999px;
+  color: var(--eyebrow);
+  font-size: 11px;
+  font-weight: 700;
+}
+.web-header__actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.web-header__actions .privacy-link { margin: 0; }
+.web-header__actions .theme-toggle { margin-left: 0; }
+
+.web-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 720px);
+  gap: 32px;
+  justify-content: center;
+  padding: 8px 24px 48px;
+}
+.web-steps ol { position: sticky; top: 16px; display: grid; gap: 2px; margin: 30px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.web-steps li { counter-increment: step; }
+.web-steps button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.web-steps button::before { content: counter(step) '. '; color: var(--subtle); }
+.web-steps button:hover { background: var(--glass-surface-hover); }
+.web-steps button[aria-current='step'] { background: var(--glass-surface); color: var(--text); font-weight: 650; box-shadow: inset 3px 0 0 var(--eyebrow); }
+.web-steps button:focus-visible { outline: 3px solid var(--eyebrow); outline-offset: 1px; }
+
+.web-main { min-width: 0; }
+.web-main .navigation { margin-top: 8px; }
+.web-banner { margin: 8px 24px 0; }
+
+/* Popup-width components get more room on the web. */
+.web-main .screen { margin-top: 30px; }
+
+@media (max-width: 760px) {
+  .web-header { padding: 10px 16px; flex-wrap: wrap; }
+  .web-body { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px 40px; }
+  .web-steps ol { position: static; display: flex; gap: 4px; margin: 12px 0 0; overflow-x: auto; }
+  .web-steps button { white-space: nowrap; }
+}

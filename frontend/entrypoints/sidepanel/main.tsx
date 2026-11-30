@@ -1,25 +1,17 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { AppLayout } from '../../components/AppLayout';
-import { AutoFillReviewScreen } from '../../pages/AutoFillReviewScreen';
+import { ExtensionFlowApp } from '../../features/flow/ExtensionFlowApp';
 import '../popup/style.css';
 import './style.css';
 
-function SidePanel() {
-  return (
-    <AppLayout defaultTheme="dark" surface="sidepanel">
-      <AutoFillReviewScreen />
-      <p className="step-label">Auto-fill review · 6 of 6</p>
-    </AppLayout>
-  );
-}
-
+// The side panel runs the whole flow (privacy notice, profile, resume, job, review,
+// autofill) from the same shared state as the popup, so it opens on the same step.
 const root = document.getElementById('root');
 
 if (root) {
   createRoot(root).render(
     <React.StrictMode>
-      <SidePanel />
+      <ExtensionFlowApp surface="sidepanel" />
     </React.StrictMode>,
   );
 }

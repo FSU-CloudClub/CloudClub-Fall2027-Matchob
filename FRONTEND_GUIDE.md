@@ -1,285 +1,450 @@
 # Matchob frontend developer guide
 
-This guide describes the frontend **as it exists in this repository**. Matchob is intended to help people tailor resumes to job applications. Today, its Chrome extension has a popup that previews the planned flow and a side panel for a mock autofill review. The popup includes a mock PDF upload preview, but it does not save resumes to a backend, analyze jobs, or fill real forms. Start in [`frontend/`](frontend/).
+This guide describes the frontend **as it exists in this repository** (branch `frontend-completion`, based on `main` at `ca2b882`). Matchob helps people tailor a resume to a job posting without adding experience they don't have, and autofill job applications. The code is in [`frontend/`](frontend/), which builds a **Chrome extension** and a **web app** from the same React code. A fictional job application page for demos lives in [`demo-site/`](demo-site/).
 
-## 1. What runs today
+**How to read the labels:** **Verified** means it was run and checked (how is stated). **Assumption** or **UNVERIFIED** means it wasn't, and says who can confirm.
 
-- **WXT** builds and runs the browser extension. It discovers the popup and side panel entrypoints and creates a Chrome Manifest V3 extension.
-- **React** renders both entrypoints from small components and a shared `AppLayout`. The popup's `App` keeps the current preview step in local component state.
-- **TypeScript** checks component props and shared data shapes, including `Resume` and `Recommendation`.
-- **Styling is plain CSS** in [`frontend/entrypoints/popup/style.css`](frontend/entrypoints/popup/style.css) and [`frontend/entrypoints/sidepanel/style.css`](frontend/entrypoints/sidepanel/style.css). The current package has **no Tailwind dependency or configuration**. Add Tailwind only after the team agrees to adopt it; there are no Tailwind classes to follow yet.
+Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo mode (no backend)](#3-demo-mode-no-backend) · [4. Web app](#4-web-app) · [5. Layout](#5-find-your-way-around) · [6. How it fits together](#6-how-the-pieces-interact) · [7. Services](#7-services) · [8. Backend integration checklist](#8-backend-integration-checklist) · [9. Demo readiness and scripts](#9-demo-readiness) · [10. Team integration notes](#10-integration-notes-for-other-teams) · [11. Making changes](#11-make-a-frontend-change) · [12. Commands](#12-commands) · [13. Questions for the team](#13-questions-for-the-team) · [14. GitHub workflow](#14-github-workflow) · [15. Troubleshooting](#15-troubleshooting) · [16. Manual checks](#16-manual-checks-cant-be-automated-headless)
 
-The eventual system would connect this UI to backend services for resume data and AI recommendations, and may add a content script for form filling. Those connections are **planned**. The current backend template declares a protected `GET /profile` route, but there is no frontend client for it and the template's referenced handler directory is absent in this checkout. Do not treat it as a working frontend integration.
+## 1. Status
+
+### Already done on `main` (unchanged)
+- **Resume Vault:** upload (PDF/DOCX, 5 MB), list, rename/tags, delete, download, and PDF preview of the uploaded file. Works against the backend.
+
+### Built on this branch
+
+| Feature | Status | Verified how |
+| --- | --- | --- |
+| AI types + suggestions client | Done. Mock by default; `WXT_SUGGESTIONS_MODE=api` calls `POST /suggestions` | Rule checks against every AI fixture |
+| Recommendation review | Done: four labels, highlighted evidence, accept/edit/reject, "accurate" checkbox, Unsupported can't be accepted as written, loading/empty/error states | Browser suites + real extension |
+| **Saved decisions + Accepted suggestions summary** | Done. Decisions survive the popup closing; summary with Copy / Copy all. Saved state is re-checked against the rules | Logic checks (bypass attempts) + web and real-extension runs |
+| Job description + supporting context inputs | **Minimal stubs** (owner: Nalo) | Browser checks |
+| Parser hookup + Resume context | Done (Data team's parser in the browser) | `data/fixtures/*.pdf` in browser and real extension |
+| Privacy notice + Delete my data | Done; now returns to the notice → Create profile | Web + both extension builds |
+| **New-user flow (create profile)** | Done. `GET /profile` 404 → Create profile → app | Real extension against a fake backend; web and mock extension on mocks |
+| Autofill (contact fields) | Done via the Data team's detector + engine | Real side panel in real Chrome on the demo page |
+| **One flow in popup and side panel** | Done. Both run the whole flow from shared state; the side panel opens on the popup's step; edits in one appear in the other live; Delete my data resets both | 33 checks in real Chrome (both surfaces open at once) |
+| **"Open in side panel" + "Open Matchob in" setting** | Done. Header button at every popup step; opt-in preference (default **Popup**) applied by a background worker | Preference state verified in real Chrome; **toolbar click and restart are manual checks** (§16) |
+| **Web app** | Done (Vite build in `frontend/`): everything above except autofill | Web run on mocks, end to end |
+| **Mock mode** (no backend) | Done for both builds: profile, resumes, files in IndexedDB; suggestions from fixtures | Full flows with zero backend requests |
+| **Platform adapter (`@platform`)** | Done: shared code never imports `chrome.*`; build check enforces it | Bundle check + negative test |
+| Sign-in | **Stub only, disabled.** Web: Cognito Hosted UI + PKCE redirect; extension: placeholder | PKCE checked against the RFC 7636 test vector; never run against a real Cognito pool |
+| Demo job page (`demo-site/`) | Done | Browser checks |
+| Build checks | `build` / `build:mock` / `build:web` fail on names starting with `_` (Chromium won't load them); `build:web` also fails on extension-only APIs | Shown failing on bad input |
+
+All builds pass: `npm run check` (tsc), `npm run build`, `npm run build:mock`, `npm run build:web`. Each Round 2 commit also type-checks on its own. Browser checks ran on the built output:
+- headless Chrome with fakes
+- the unpacked extension in **real Chrome loaded through `Extensions.loadUnpacked`**, the same path as **Load unpacked**
+
+The test scripts are not in the repo.
+
+### Remaining
+
+| Item | Blocked on | Owner |
+| --- | --- | --- |
+| Real sign-in + deployed API URLs | Cognito decision; stack outputs; API CORS for the web origin | Carter |
+| Real suggestions | Bedrock settings empty in `samconfig.toml`; response shape conflict (§8) | Carter, Duy |
+| Proper JD / context screens | — | Nalo |
+| Data team's resume JSON | Not in repo; `types/resumeData.ts` is PROVISIONAL | Data lead |
+| Resume editing/export from accepted suggestions | Out of scope; summary + copy is the hand-off | Product decision |
+| Autofill beyond contact fields | Engine only matches contact fields | Data team |
+| Web hosting | Pick a static host (S3 + CloudFront or Amplify Hosting) | Carter |
+| Frontend tests / lint in the repo | Proposal: Vitest for `reviewLogic.ts`, `profileValidation.ts`, `parseAnalysis` | Frontend |
 
 ## 2. Get started
 
-### Prerequisites
-
-Install Git, **Node.js 22 or newer**, npm, and Google Chrome. Node 22 is the minimum stated in [`frontend/README.md`](frontend/README.md) for the installed WXT version. You do not need the backend to preview the popup. The commands below are the repository's documented commands; `check` and `build` were also run successfully against this checkout.
-
-From a terminal, clone the repository once:
+Install Git, **Node.js 22+**, npm and Chrome.
 
 ```bash
 git clone https://github.com/FSU-CloudClub/CloudClub-Fall2027-Matchob.git
-cd CloudClub-Fall2027-Matchob
+cd CloudClub-Fall2027-Matchob/frontend
+npm ci            # use ci, not install, so the lockfile is respected
+```
+
+If `npm run check` says it can't find `pdf-lib` or `pdfjs-dist`, your `node_modules` is stale: run `npm ci` again.
+
+| You want | Run (from `frontend/`) | Output |
+| --- | --- | --- |
+| Extension against the backend (default) | `npm run dev` or `npm run build` | `.output/chrome-mv3/` |
+| Extension with **no backend** | `npm run dev:mock` or `npm run build:mock` (§3) | `.output/chrome-mv3-mock/` |
+| Web app (mock by default) | `npm run dev:web` (http://localhost:5175) or `npm run build:web` (§4) | `.output/web/` |
+
+The three outputs live side by side. **Verified:** `wxt build` only empties `chrome-mv3`, and `build:web` only empties `web`.
+
+- **Backend (default extension build):** `python3 dev.py` in `backend/SAMproject` (needs Docker and SAM CLI).
+- **Settings:** copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env.local`.
+- **Load the extension:** `chrome://extensions` → Developer mode → **Load unpacked** → pick the output folder. Click **Reload** after each build.
+- **Demo job page:** from the repo root, `python -m http.server 5174 --directory demo-site`, open http://localhost:5174/. It's a separate static site, not part of the extension.
+
+## 3. Demo mode (no backend)
+
+For a demo with no backend running or deployed:
+
+```bash
 cd frontend
+npm ci
+npm run build:mock          # extension → .output/chrome-mv3-mock/
+npm run build:web           # web app  → .output/web/ (mock is already the web default)
 ```
 
-The last command puts you beside [`frontend/package.json`](frontend/package.json). Install the locked dependencies, then start the Chrome development runner:
+`build:mock` runs `wxt build --mode mock`, which loads the committed [`frontend/.env.mock`](frontend/.env.mock):
 
-```bash
-npm install
-npm run dev
+```dotenv
+WXT_BACKEND_MODE=mock
+WXT_SUGGESTIONS_MODE=mock
 ```
 
-`npm install` installs the dependencies and automatically runs the `postinstall` script (`wxt prepare`), which generates WXT support files. `npm run dev` runs `wxt -b chrome`; the project README says WXT opens Chrome with the extension loaded. Click or pin the **Matchob** extension icon to open its popup. On Windows PowerShell, use `npm.cmd` instead of `npm` if PowerShell blocks the npm script.
+It needs no extra tools and works the same in PowerShell and bash. `npm run dev:mock` is the dev-server version.
 
-In the popup, click **Get Started**, then **Back** and **Next**. You should see the landing, Resume Vault, job description, supporting context, and recommendation review screens. Click **Open side panel** to see the mock autofill review. The recommendation screen shows two sample suggestions. In the Vault, the upload button and drag-and-drop area accept a PDF into the preview; leaving the Vault or closing the popup clears it. This is a **UI smoke test**, not a test of backend uploads or AI.
+Then:
+1. Load `.output/chrome-mv3-mock/` with **Load unpacked**. You can keep the normal build loaded too; they get different extension IDs.
+2. Serve the demo job page (§2).
 
-For a manual unpacked-extension check or a production build, run:
+What mock mode does:
+- **Profile, resumes and files:** stored in the browser's IndexedDB (`matchob-mock-backend`), separately for each extension install and web origin. They survive reloads until Delete my data.
+- **Suggestions:** come from `ai/fixtures/mock_responses`.
+- **The UI:** the privacy notice and web header say "Demo mode".
+- **Verified:** with the mock build in real Chrome, new user → Create profile → upload → preview tab → review → accept → reopen popup (decision kept) → Delete my data → Create profile again, with **zero requests** to the backend ports.
 
-```bash
-npm run check
-npm run build
-```
+Overrides: `WXT_BACKEND_MODE` covers resumes and profile, `WXT_SUGGESTIONS_MODE` covers suggestions. Each is `mock` or `api`. The extension defaults to `api` for the backend and `mock` for suggestions; the web app defaults to `mock` for both.
 
-`check` runs TypeScript without emitting files. `build` creates [`frontend/.output/chrome-mv3/`](frontend/.output/chrome-mv3/) locally. Open `chrome://extensions` in Chrome, enable **Developer mode**, choose **Load unpacked**, and select that `chrome-mv3` directory. Open the Matchob popup and repeat the navigation check. After another build, click **Reload** on its extension card before checking changes. `.output/`, `.wxt/`, and `node_modules/` are generated and ignored by Git. Chrome is the only browser targeted by the package scripts; no Safari setup or build is implemented here.
+## 4. Web app
 
-## 3. Find your way around
+Same screens as the extension popup in a wider layout:
+- privacy notice
+- create profile
+- Vault (upload, list, rename/tags, delete, download, preview in a new tab)
+- Resume context
+- job description and context
+- review with the accepted summary
+- Delete my data
 
-Paths below are relative to the repository root. The tree lists source and configuration; generated directories are omitted.
+The Autofill step explains that autofill needs the extension.
+
+| Task | Command |
+| --- | --- |
+| Develop | `npm run dev:web` → http://localhost:5175/ |
+| Build | `npm run build:web` → `.output/web/` (`index.html`, `resume-preview.html`, `assets/`) |
+| Preview the build locally | `npm run preview:web` → http://localhost:5175/ |
+
+**Deploy as a static site:** upload the contents of `.output/web/` to any static host (S3 + CloudFront, Amplify Hosting, GitHub Pages). Asset URLs are relative (`base: './'`), so it works at the domain root or in a subfolder. No server-side routing is needed. Settings are baked in at build time from `WXT_*` variables, so build with the target's `.env` values.
+
+**Pointing it at a real backend** needs all of these:
+- `WXT_BACKEND_MODE=api`
+- a deployed API URL
+- sign-in turned on (`WXT_AUTH_ENABLED=true` plus the Cognito variables)
+- **CORS on the API for the web app's origin**
+
+Until sign-in exists, `resumeApi.ts` refuses non-localhost API hosts.
+
+**Web sign-in (stub, off):** [`platform/auth/webCognito.ts`](frontend/platform/auth/webCognito.ts) implements the Cognito Hosted UI authorization-code flow with PKCE, using a normal page redirect. The callback URL to register is `WXT_WEB_AUTH_REDIRECT_URI`, which defaults to the app's own URL: `http://localhost:5175/` in dev and `https://<web host>/` when deployed. Token refresh is not implemented. **UNVERIFIED:** never run against a real user pool.
+
+## 5. Find your way around
 
 ```text
 frontend/
-├── entrypoints/
-│   ├── popup/
-│   │   ├── index.html          # WXT-discovered popup page and root element
-│   │   ├── main.tsx            # mounts React and imports CSS
-│   │   ├── App.tsx             # preview screen order and navigation state
-│   │   └── style.css           # shared and popup CSS
-│   └── sidepanel/
-│       ├── index.html          # WXT-discovered side panel page
-│       ├── main.tsx            # mounts the autofill review in AppLayout
-│       └── style.css           # side panel CSS
-├── components/
-│   ├── AppLayout.tsx           # shared popup/side panel shell
-│   ├── Button.tsx              # shared primary/secondary button
-│   └── ThemeToggle.tsx         # shared light/dark control
-├── pages/
-│   ├── LandingScreen.tsx
-│   ├── JobDescriptionScreen.tsx
-│   ├── SupportingContextScreen.tsx
-│   ├── RecommendationReviewScreen.tsx
-│   └── AutoFillReviewScreen.tsx
+├── entrypoints/          # extension only
+│   ├── popup/            # mounts ExtensionFlowApp (surface="popup"); style.css: shared styles + theme variables
+│   ├── sidepanel/        # mounts ExtensionFlowApp (surface="sidepanel")
+│   ├── resume-preview/   # PDF preview tab
+│   ├── background.ts     # service worker: applies the "Open Matchob in" preference to the toolbar icon
+│   └── autofill-scan.ts  # injected into a job page on click
+├── web/                  # web app only: index.html, resume-preview.html, WebApp.tsx, web.css
+├── platform/             # the ONLY place for browser-specific code
+│   ├── types.ts          # Platform interface (storage, preview, clipboard, auth, capabilities)
+│   ├── extension.ts      # wxt/browser implementation (aliased as @platform by WXT)
+│   ├── web.ts            # localStorage/sessionStorage/window.open (aliased by vite.web.config.ts)
+│   ├── surfacePreference.ts # extension only: read/apply "Open Matchob in" (action.setPopup + sidePanel.setPanelBehavior)
+│   └── auth/             # AuthAdapter; webCognito.ts (stub, off); extensionStub.ts
+├── components/           # AppLayout, Button, ThemeToggle
+├── pages/                # flow screens
 ├── features/
-│   └── resumes/
-│       ├── ResumeVault.tsx
-│       ├── ResumeUpload.tsx
-│       ├── ResumeTagsRename.tsx
-│       ├── ResumeDeleteDialog.tsx
-│       └── ResumePreviewDownload.tsx
-├── mocks/
-│   ├── resumes.ts
-│   ├── recommendations.ts
-│   └── autofill.ts
-├── services/
-│   ├── resumeApi.ts
-│   └── README.md
-├── types/
-│   └── index.ts
-├── utils/
-│   └── flow.ts
-├── wxt.config.ts
-├── tsconfig.json
-├── package.json
-├── package-lock.json
-├── .gitignore
-└── README.md
+│   ├── flow/             # extension only: ExtensionFlowApp (one flow for popup + side panel), SurfacePreference
+│   ├── resumes/          # Vault, upload, tags/rename, delete, preview/download
+│   ├── profile/          # ProfileGate + CreateProfileScreen
+│   ├── suggestions/      # review, reviewLogic.ts (rules + saved decisions), AcceptedSummary
+│   ├── autofill/         # side panel UI (extension only)
+│   └── privacy/          # notice + delete my data
+├── services/             # network/data access, mock and real (§7)
+├── types/                # index.ts, analysis.ts (AI contract), resumeData.ts (PROVISIONAL), autofill.ts
+├── utils/                # flow.ts (step labels), flowState.tsx, privacy.ts
+├── scripts/              # check-output.mjs (no "_" names), check-web-bundle.mjs (no chrome.* in web)
+├── .env.example          # all variables
+├── .env.mock             # demo mode for build:mock / dev:mock
+├── vite.web.config.ts    # web build
+└── wxt.config.ts         # extension build, manifest, permissions
 ```
 
-| Area | Purpose and when to edit it | Likely collaborators |
-| --- | --- | --- |
-| [`entrypoints/popup/`](frontend/entrypoints/popup/) | WXT's popup entrypoint. Edit `App.tsx` for popup navigation, `main.tsx` for mounting, and `style.css` for shared and popup styles. Coordinate changes to the shared flow. | Frontend |
-| [`entrypoints/sidepanel/`](frontend/entrypoints/sidepanel/) | WXT's side panel entrypoint. `main.tsx` renders the mock autofill review; `style.css` adjusts the panel layout. | Frontend, Autofill |
-| [`components/`](frontend/components/) | Reusable React UI: `AppLayout`, `Button`, and `ThemeToggle`. Add broadly shared controls here. | Frontend |
-| [`pages/`](frontend/pages/) | Workflow screens. Most are explanatory placeholders; recommendation review reads a fixture. Edit when building those views. | Frontend, AI for review UI |
-| [`features/resumes/`](frontend/features/resumes/) | Resume-specific UI. Vault and its mock PDF upload component render now; rename, delete, and preview components return `null`. Edit as each resume task is implemented. | Frontend, Data |
-| [`mocks/`](frontend/mocks/) | Typed sample resume metadata and recommendation suggestions. Use to develop views without a server; these are not persisted. | Frontend, AI, Data |
-| [`services/`](frontend/services/) | Frontend API boundary. `resumeApi.ts` has a mocked read and explicit mutation stubs. Replace or extend service methods when an API contract is agreed. | Frontend, Data, Infrastructure |
-| [`types/`](frontend/types/) | Shared TypeScript shapes. Update with frontend and backend owners when payloads change. | All teams |
-| [`utils/`](frontend/utils/) | `flow.ts` holds the labels for the six preview steps. Update it with `App.tsx` when changing the preview order. | Frontend |
-| Configuration | [`wxt.config.ts`](frontend/wxt.config.ts) enables React and sets manifest name/description. [`tsconfig.json`](frontend/tsconfig.json) enables strict checking and React JSX. [`package.json`](frontend/package.json) has scripts and dependencies; the lockfile pins installs. | Frontend, Infrastructure |
+**Rules:**
+- Components never call `fetch` or `chrome.*`, and never import fixtures; they go through `services/` and `@platform`.
+- Shared code never imports `wxt/browser`; `build:web` fails if extension APIs reach the web bundle.
+- Extension-only code (`services/autofill.ts`, `features/autofill/`, `features/flow/`, `entrypoints/`) is never imported by `web/`. `build:web` also fails if side-panel UI text reaches the web bundle.
 
-There is **no hooks directory, API base URL configuration, environment file, static assets directory, background script, or content script** in the frontend. Create one only when the corresponding feature needs it and its owner agrees on the contract. The popup CSS supplies shared styles, and the side panel CSS adds its layout rules; there is no Tailwind setup to modify.
+## 6. How the pieces interact
 
-## 4. How the pieces interact
+**Flow (every surface):** privacy notice → **profile check** (`GET /profile`; 404 → Create profile) → landing → Resume Vault → Resume context → job description → supporting context → recommendation review → autofill.
 
-[`frontend/entrypoints/popup/index.html`](frontend/entrypoints/popup/index.html) provides `<div id="root">`. [`main.tsx`](frontend/entrypoints/popup/main.tsx) mounts React's `App` there and imports the CSS. [`App.tsx`](frontend/entrypoints/popup/App.tsx) stores an integer `step` with `useState`. Button clicks change that integer; `App` picks a screen and label from its `popupPages` array. The labels come from [`flow.ts`](frontend/utils/flow.ts). The final popup button opens the separate side panel, which renders `AutoFillReviewScreen` inside the same [`AppLayout`](frontend/components/AppLayout.tsx). Popup step state lasts only while the popup is open. No router, global store, browser storage, or network request participates in navigation.
+The last step differs by surface:
+- **Side panel:** runs autofill next to the job page.
+- **Popup:** hands off to the side panel.
+- **Web:** shows an extension-only message.
 
-The recommendation screen directly maps [`mockRecommendations`](frontend/mocks/recommendations.ts) to list items. The resume fixture is read by [`resumeApi.getResumes()`](frontend/services/resumeApi.ts), but the current Vault screen does **not** call that method, so the sample resume is not displayed. The type definitions in [`types/index.ts`](frontend/types/index.ts) check code at development time; they do not validate server responses at runtime.
+### Popup and side panel: one flow
+- **Same component, same state.** Both mount `ExtensionFlowApp` with their own `FlowProvider`, and the providers stay in sync through storage events. The current step, drafts, sample choice, resume, analysis and decisions are shared. Each surface follows changes made in the other while both are open:
+  - `localStorage` changes arrive through the `storage` event.
+  - `chrome.storage.session` changes arrive through `onChanged`.
+- **Either can be the starting point.** Opening the side panel first runs the whole flow from the privacy notice.
+- **"Open in side panel"** appears in the popup header at every step:
+  1. It saves the step.
+  2. It calls `sidePanel.open()` inside the click handler, because Chrome requires a user gesture.
+  3. It closes the popup.
+
+  The side panel opens on the same step. On Review, the popup's **Autofill in side panel** does the same thing for the autofill step.
+- **Writes:** only local edits are written. Values that arrive from the other surface are never written back, and each draft edit merges into the latest stored draft. When both surfaces change the same thing at the same moment, the last write wins.
+- **Delete my data** in either surface sends both back to the privacy notice and clears the step, drafts, resume, analysis and decisions.
+- **"Open Matchob in: Popup / Side panel"** sits on the landing step, extension only. The default is **Popup**, so nothing changes unless a user opts in.
+  - **Side panel:** `action.setPopup({ popup: '' })` plus `sidePanel.setPanelBehavior({ openPanelOnActionClick: true })`. A default popup takes priority over `openPanelOnActionClick`, so the popup has to be cleared.
+  - **Popup:** restores both.
+  - The preference is stored in `chrome.storage.local`, because the service worker can't read `localStorage`. `entrypoints/background.ts` reapplies it on install, at browser startup and on every change. It needs no new permission.
+  - **Verified in Chrome 158:** both settings apply and read back. The worker alone applies them when the stored value changes, and restores them.
+  - **Not verifiable headless:** the toolbar icon click itself, and whether the setting survives a browser restart (§16).
 
 ```mermaid
 flowchart LR
-    User[User] -->|clicks| Popup[WXT Chrome popup]
-    Popup --> React[React App and screens]
-    React -->|current preview step| State[Local React state]
-    React -->|sample suggestions| Fixtures[Recommendation fixture]
-    React -->|opens| Panel[WXT side panel]
-    Panel -->|renders| Autofill[Mock autofill review]
-    ResumeFixture[Resume fixture] -->|mock getResumes only| Service[resumeApi service]
-    React -. planned UI calls .-> Service
-    React -. planned analysis calls .-> AI[AI service contract to agree]
-    Service -. planned HTTP calls .-> API[Infrastructure backend API]
-    API -. planned resume storage .-> Data[Data and storage work]
-    Autofill -. planned autofill bridge .-> Script[Future content script]
+    UI[Shared screens] --> Platform["@platform"]
+    Platform -->|extension| Ext[chrome.storage.session, tabs.create]
+    Platform -->|web| Web[sessionStorage, window.open]
+    UI --> Services[services/]
+    Services -->|WXT_BACKEND_MODE=api| API[Backend API :3001 / deployed]
+    Services -->|mock| IDB[(IndexedDB mock store)]
+    Services -->|suggestions mock| Fixtures[ai/fixtures]
+    Services -. suggestions api .-> Bedrock[POST /suggestions]
+    Panel[Side panel, extension only] -->|executeScript on click| Page[Job page]
 ```
 
-Solid arrows describe existing behavior. Dashed arrows describe work that has **not** been connected. [`backend/SAMproject/template.yaml`](backend/SAMproject/template.yaml) configures a Cognito-protected API and declares `GET /profile`; it does not define resume or AI routes in this checkout. [`frontend/services/README.md`](frontend/services/README.md) lists *possible* resume endpoints, each marked “or equivalent.” Those are proposals, not deployed or agreed endpoint definitions.
+**What is stored where:**
 
-## 5. Integration points for other teams
-
-### AI team
-
-The analysis request path and response handler **do not exist yet**. The proposed UI path is: job description and supporting context screens collect input; a new service function sends the agreed request; the recommendation review screen renders its response. Agree with Frontend on request fields, response fields, loading/error behavior, and when analysis is triggered before implementing that path. [`JobDescription`](frontend/types/index.ts), `Recommendation`, and the sample recommendations are the current starting shapes. The sample `reason` field exists but the current review screen displays only `suggestion`.
-
-To replace the visible fixture, have the review flow call an agreed AI service, store its response in React state, and pass the returned recommendations to [`RecommendationReviewScreen.tsx`](frontend/pages/RecommendationReviewScreen.tsx) instead of importing the fixture there. Keep the fixture available for isolated UI development. Inspect these files first:
-
-| Team | Relevant files | Integration responsibility | Current status |
+| Data | Extension | Web | Cleared by |
 | --- | --- | --- | --- |
-| AI | [`pages/JobDescriptionScreen.tsx`](frontend/pages/JobDescriptionScreen.tsx), [`pages/SupportingContextScreen.tsx`](frontend/pages/SupportingContextScreen.tsx), [`pages/RecommendationReviewScreen.tsx`](frontend/pages/RecommendationReviewScreen.tsx), [`mocks/recommendations.ts`](frontend/mocks/recommendations.ts), [`types/index.ts`](frontend/types/index.ts) | Agree on analysis request/response types and add a service boundary with Frontend; connect request states to the screens. | Input screens are placeholders; recommendation display uses a local fixture; no AI call or parsing service. |
+| Privacy acceptance, current step, JD/context drafts, sample choice, theme | `localStorage` (extension origin, shared by popup and side panel) | `localStorage` | Delete my data (all but theme) |
+| "Open Matchob in" preference | `chrome.storage.local` | — | Not cleared: it's a UI setting, like the theme |
+| Parsed resume text, **stored analysis** (keyed by a hash of resume + job text + context), suggestion decisions | `chrome.storage.session` (memory, until the browser closes) | `sessionStorage` (until the tab closes) | Delete my data, or closing the browser/tab; the analysis is also replaced when its inputs change |
+| Profile, resumes, files (**mock mode**) | IndexedDB | IndexedDB | Delete my data |
+| Profile, resumes, files (**api mode**) | Backend (DynamoDB/S3) | Backend | Delete my data (`DELETE /profile`) |
 
-### Data team
+**Manifest permissions:** `storage`, `activeTab`, `scripting`, `sidePanel`; host permissions for localhost only. No content scripts, `<all_urls>` or `tabs`. A background service worker (`background.js`) exists only to apply the open-in preference and adds no permissions.
 
-[`Resume`](frontend/types/index.ts) currently contains `id`, `name`, `tags`, and `uploadedAt`. [`resumeApi.ts`](frontend/services/resumeApi.ts) defines `getResumes`, `getUploadUrl`, `renameResume`, `updateTags`, `deleteResume`, and `getDownloadUrl`. Only `getResumes()` returns data, and it returns a copy of [`mocks/resumes.ts`](frontend/mocks/resumes.ts). Every other method throws a “not implemented” error. The Vault does not yet use the mock list.
+## 7. Services
 
-The intended flow is for the Vault to load a list through the service and update its displayed state after successful operations. Upload needs a file picker, an agreed request for a short-lived upload URL, a browser upload to that URL, and a backend confirmation or refresh step if the contract requires one. [`UploadUrlResponse`](frontend/types/index.ts) currently has only `resumeId` and `uploadUrl`; method, headers, expiry, confirmation, file limits, and errors are unspecified. Rename and tags should update the visible item after a successful service response; delete should remove it after confirmation and success; download should use an authorized URL returned by the service. Preview is still undefined. Keep storage access and AWS credentials out of React components.
-
-The backend's [`boto3-services.md`](backend/SAMproject/docs/boto3-services.md) illustrates a presigned S3 URL, **not a completed endpoint**. It also notes that its local `http://s3:9090` hostname resolves only inside containers, so browser testing needs a reachable URL and CORS arrangement agreed with Infrastructure.
-
-| Team | Relevant files | Integration responsibility | Current status |
-| --- | --- | --- | --- |
-| Data | [`features/resumes/`](frontend/features/resumes/), [`services/resumeApi.ts`](frontend/services/resumeApi.ts), [`types/index.ts`](frontend/types/index.ts), [`mocks/resumes.ts`](frontend/mocks/resumes.ts) | Agree on resume metadata and upload/download contracts; implement the service and connect list, mutation, and request states with Frontend. | One mocked list method; upload, rename, tags, delete, download, and preview are unimplemented. |
-
-### Infrastructure and backend team
-
-There is currently **no frontend API base URL or environment variable**. Add configuration in the frontend when a deployed or local API origin is agreed, and have service functions use it. Do not hard-code a developer's URL or put secrets in extension bundles. The package's build does not grant API host permissions; check the generated manifest and agree on permissions before introducing cross-origin calls. The backend template applies a Cognito authorizer to its declared API, while [`docs/auth.md`](backend/SAMproject/docs/auth.md) describes bearer tokens in production and a local-only `X-Local-User` header under SAM. The extension has no login/token flow. A browser extension needs its own agreed auth callback/token storage design; the backend template's `localhost:3000` callback does not establish one.
-
-Define endpoint URLs, HTTP methods, request/response models, authentication, CORS (API and S3 upload origin), and error shapes with the owning teams. Put network and response handling in services, then connect components to those services. The only concrete route declared in [`template.yaml`](backend/SAMproject/template.yaml) is `GET /profile`; the file points to a handler directory absent from this checkout, so check backend readiness before relying on it. The resume endpoint examples in [`frontend/services/README.md`](frontend/services/README.md) are suggestions only. There are no deployed AI, resume, upload, or autofill endpoint contracts in the frontend.
-
-| Team | Relevant files | Integration responsibility | Current status |
-| --- | --- | --- | --- |
-| Infrastructure / Backend | [`frontend/wxt.config.ts`](frontend/wxt.config.ts), [`frontend/services/resumeApi.ts`](frontend/services/resumeApi.ts), [`frontend/services/README.md`](frontend/services/README.md), [`backend/SAMproject/template.yaml`](backend/SAMproject/template.yaml), [`backend/SAMproject/docs/auth.md`](backend/SAMproject/docs/auth.md) | Agree on API origins, permissions, auth, CORS, endpoint contracts, and errors; replace service stubs with calls after routes are ready. | No frontend environment setup or HTTP calls; backend template declares a protected profile route but no resume/AI routes. |
-
-## 6. Make a frontend change
-
-1. **Add a component:** Follow [`Button.tsx`](frontend/components/Button.tsx): export a named function, type its props, and put shared UI in `components/`. Use [`AppLayout.tsx`](frontend/components/AppLayout.tsx) for the existing popup or side panel shell. Put resume-specific UI in `features/resumes/`.
-2. **Add or change a view:** Edit a file in [`pages/`](frontend/pages/) or the resume feature folder. For the current popup flow, register a new view in the `popupPages` array in [`App.tsx`](frontend/entrypoints/popup/App.tsx) and a matching label in [`flow.ts`](frontend/utils/flow.ts). Keep their order aligned.
-3. **Style it:** Add semantic class names and CSS rules to [`style.css`](frontend/entrypoints/popup/style.css), following `.screen`, `.button`, and `.navigation`. Tailwind utilities are not supported by this setup.
-4. **Shape data:** Add or update a type in [`types/index.ts`](frontend/types/index.ts) after agreeing on the payload. Use `import type` as the mocks and service do. Types are compile-time checks, so validate untrusted server data where it enters a future service.
-5. **Add a service method:** Extend the interface and implementation in [`resumeApi.ts`](frontend/services/resumeApi.ts), or add a service file under the existing `services/` folder for a distinct agreed API. Keep endpoint URLs, auth headers, response parsing, and useful errors there.
-6. **Connect UI to a service:** Let the view manage loading, success, and error state, then render the result. The example below is **illustrative code, not an existing component**. It uses the existing mocked `getResumes()` method, so it does not prove network integration.
-
-```tsx
-import { useEffect, useState } from 'react';
-import { resumeApi } from '../services/resumeApi';
-import type { Resume } from '../types';
-
-export function ExampleResumeList() {
-  const [items, setItems] = useState<Resume[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    resumeApi.getResumes()
-      .then((result) => { if (active) setItems(result); })
-      .catch(() => { if (active) setError('Could not load resumes.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
-
-  if (loading) return <p>Loading resumes…</p>;
-  if (error) return <p role="alert">{error}</p>;
-  return <ul>{items.map((item) => <li key={item.id}>{item.name}</li>)}</ul>;
-}
-```
-
-For mock work, edit the typed fixtures in [`mocks/`](frontend/mocks/) and label sample content in the UI. The current recommendation screen directly imports its fixture; the current resume service copies its fixture. Mutations deliberately throw, so handle their errors if you wire a placeholder button before the real API is ready. Do not present a successful upload, rename, or delete based only on local mock data.
-
-## 7. Commands at a glance
-
-Run these from `frontend/` unless stated otherwise. The script names and bodies are in [`package.json`](frontend/package.json).
-
-| Command | What it does | When to use it |
+| File | What it does | Modes |
 | --- | --- | --- |
-| `npm install` | Installs dependencies; automatically runs `postinstall` (`wxt prepare`). | After cloning or when dependencies change. |
-| `npm run dev` | Runs `wxt -b chrome`, the Chrome development runner. | While editing and previewing the popup. |
-| `npm run check` | Runs `tsc --noEmit`. **Verified passing in this checkout.** | Before a pull request. |
-| `npm run build` | Runs `wxt build -b chrome`. **Verified passing in this checkout.** | To validate and load the production bundle. |
-| `npm run postinstall` | Runs `wxt prepare`; normally called by `npm install`. | If WXT's generated setup needs refreshing. |
+| `config.ts` | Picks `backendMode` from `WXT_BACKEND_MODE` (extension default `api`, web default `mock`) | — |
+| `mockStore.ts` | IndexedDB key-value store for mock mode (memory fallback) | mock |
+| `resumeApi.ts` | Resumes: list, upload URL, `putFile`, rename/tags, delete, download URL. `request()` sends the Cognito token when sign-in is enabled, otherwise `X-Local-User` to localhost only | api + mock |
+| `uploadResume.ts` / `resumeFiles.ts` | Upload with cleanup on failure / download bytes | api + mock |
+| `profileApi.ts` | `GET` / `POST` / `PUT` / `DELETE /profile` | api + mock |
+| `profileValidation.ts` | POST /profile rules, mirroring the backend's `PROFILE_FIELDS` | pure |
+| `resumeParsing.ts` | Data team's PDF parser in the browser; PROVISIONAL `ParsedResume` | local |
+| `suggestionsApi.ts` | Fixtures (with sample picker) or `POST /suggestions` | `WXT_SUGGESTIONS_MODE` |
+| `autofill.ts` | Scan/fill the current tab (extension only) | — |
 
-There is no `test`, `lint`, Tailwind, Safari, or Firefox script in this package. `npm run dev` is verified from the package script and frontend README; this guide's validation did not include an interactive Chrome session.
+## 8. Backend integration checklist
 
-## 8. GitHub workflow
+Priority: **P0** = needed to demo against a real backend; **P1** = needed before real users; **P2** = later. "Exists" means the route is defined in `backend/SAMproject` (verified in templates and `api-contracts.md`). **Deployment is UNVERIFIED** (Carter).
 
-The root [`README.md`](README.md) sets the team rules: one branch per task, one focused pull request, and no direct push to `main`. Link the relevant GitHub issue and Notion task in the PR. Coordinate with the Frontend Lead before changing shared architecture or API contracts.
+| Feature | Endpoint | Payload → response | Auth | Frontend today | Pri | What backend must do |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sign-in | Cognito Hosted UI (`shared-template.yaml`) | Auth code + PKCE → ID token | — | Disabled stubs (web: redirect + PKCE; extension: placeholder) | P0 | Choose the extension approach. Register callback/logout URLs: **extension** `https://<extension-id>.chromiumapp.org/`; **web** `http://localhost:5175/` (dev) and `https://<web host>/`. Share pool ID, client ID, domain; create a test user |
+| **CORS for browser origins** | All three APIs (profile, resumes, suggestions) | — | — | — | **P0** | **The web app calls the APIs from a normal web origin, so each `AWS::Serverless::Api` needs a `Cors` block allowing the web origin(s), the `Authorization` and `Content-Type` headers, and `GET, POST, PUT, PATCH, DELETE, OPTIONS`.** Extension pages with host permissions don't need it. The uploads bucket also needs CORS for the web origin (PUT/GET) |
+| API URLs | Stack outputs | `ResumesApiUrl`, `ProfileApiUrl`, `SuggestionsApiUrl` | — | `.env.example` slots | P0 | Share deployed values |
+| Host permissions (extension) | Manifest | execute-api, S3, amazoncognito hosts | — | localhost only | P0 | Confirm exact hosts/region |
+| Resume routes | `GET /resumes`, `POST /resumes/upload-url`, `PATCH`/`DELETE /resumes/{id}`, `GET /resumes/{id}/download-url` (all exist) | see `api-contracts.md` | `Authorization: <ID token>`; locally `X-Local-User` | Real (local) + mock | P0 | Fill `UploadBucketName` in `samconfig.toml` |
+| Profile read | `GET /profile` (exists) | → profile; 404 = none | Token | **Used by the profile gate** and autofill | P0 | — |
+| **Create profile** | `POST /profile` (exists) | `{firstname, lastname, email, phoneNumber, age (13–120, int), year (freshman…graduate), major, websites? (http/https list)}` → 201; 409 if exists | Token | **UI built** (Create profile screen) | P0 | Confirm these are final; **question: can `age` be dropped or made optional?** (§13). Frontend never sends a default age |
+| Update profile | `PUT /profile` (exists) | partial fields → profile | Token | Client only (no edit screen) | P2 | — |
+| Delete my data | `DELETE /profile` (exists) | → `{message}`; 404 = nothing | Token | Used; returns to Create profile | P1 | Known gap: if S3 cleanup fails after the profile is deleted, files remain and a retry returns 404 |
+| Suggestions | `POST /suggestions` (exists) | `{resumeText, jobDescription:{title, company?, text}, supportingContext?}` → **should be `analysis.schema.json`** | Token | Mock; api mode validates response | P0 | Fill `PromptArn`, `BedrockModelResourceArns`, `GuardrailId`, `GuardrailVersion` (empty in `samconfig.toml`). Resolve the shape conflict with `api-contracts.md` (`{suggestions:[…]}`). **UNVERIFIED** what the console prompt returns |
+| Structured resume | **PROPOSED:** profile's `structuredJsonResume` (exists, always null) | — | Token | Parsed in browser only | P2 | Decide where structured resume data lives |
 
-From the repository root, sync and create a branch for your issue:
+## 9. Demo readiness
+
+### Works end to end (verified on the built output)
+- **Web app on mocks:**
+  - new user → privacy → create profile (validation, typed age) → Vault upload → preview tab → rename → Resume context → job description → review → accept two → summary and Copy all (clipboard checked)
+  - reload keeps the decisions; tampered storage can't accept blocked items
+  - Autofill step shows the extension-only message
+  - Delete my data → notice → Create profile
+  - no backend requests; no horizontal scroll at phone width
+- **Extension, mock build (real Chrome):** the same flow, including the preview tab, a decision kept across popup reopen in `chrome.storage.session`, and Delete my data. Zero backend requests.
+- **Extension, default build (real Chrome, fake backend server):** new user → Create profile (`POST` received with the typed age) → Vault works; an existing user skips Create profile. Popup, preview tab, the real side panel opened from the popup, scan (28 fields, 5 sensitive skipped) and fill on the demo page.
+- **Popup and side panel together (real Chrome, mock build), with both surfaces open at once:**
+  - starting in the side panel: accepting the notice and creating a profile there moves the popup on live
+  - the side panel follows the popup's step and typed job text, and the popup follows the side panel's step and context
+  - **Open in side panel** keeps the step
+  - both show the review from one stored analysis, and accepting in either updates the other
+  - new job text replaces the stored analysis
+  - **Autofill in side panel** lands on step 7, while the popup shows the hand-off card
+  - Delete my data in the side panel sends both back to the notice
+  - idle surfaces exchange no storage events
+  - the preference applies and restores
+- **Not automated:** the toolbar-icon click with the side panel preference, and a browser restart (§16).
+- **Not run against the real `dev.py`** (no Docker on the test machine), Cognito or Bedrock.
+
+### Known issues and limits
+- **Accepting doesn't edit a resume.** The summary and copy are the hand-off.
+- **Mock data stays in the browser** (IndexedDB) until Delete my data. Mock profiles are per browser and per extension install.
+- **Web:** the step list stays visible on the Create profile screen, but steps don't open until a profile exists. Preview uses a new tab, so a pop-up blocker can stop it; the Vault then shows a generic "Could not open preview".
+- **Autofill:** contact fields only. `activeTab` resets when the page changes. Cross-origin iframes aren't supported.
+- Name and phone for autofill come from the profile only.
+- Skills and sections are found by a simple heading rule (PROVISIONAL). DOCX files can't be parsed.
+- The privacy notice text is a draft.
+- **Popup and side panel:**
+  - The popup closes when it loses focus, so "both open" only happens when you click the icon again while the side panel is open.
+  - If both surfaces change the same thing at once, the last write wins: a draft field, or the set of decisions.
+  - The side panel follows the popup's step, by design. Navigating in one moves the other.
+- **Data team's `data/upload_s3.test.ts` has 7 failing tests** (same on `main`; it tests the old mock uploader).
+
+### Demo script: extension (no backend), ~6 minutes
+Setup: `npm run build:mock`, load `.output/chrome-mv3-mock/`, serve `demo-site/`, keep `data/fixtures/alex.pdf` handy.
+
+1. Click the Matchob icon. The notice says **Demo mode**. Click **I understand and agree**.
+2. **Create profile:** submit it empty to show the validation, then fill it in. Point out the age note.
+3. **Get Started → Vault → Upload new:** upload `alex.pdf`, then click its name to open the preview tab.
+4. **Next → Resume context:** contact, skills, sections.
+5. **Next → Job description:** paste the demo posting.
+6. Click **Open in side panel** in the popup header. The side panel opens on **Job description**, with the posting you pasted.
+7. Carry on in the side panel. **Next → Supporting context:** add a note.
+8. **Next → Review** (sample):
+   - Supported: shows the highlighted evidence; accept it.
+   - Needs Confirmation: tick "accurate", then accept.
+   - Unsupported: blocked; edit out "Kubernetes", tick the box, accept.
+   - Missing: dismiss it.
+   - The Accepted suggestions summary updates; click **Copy all**.
+9. Click the Matchob icon to open the popup next to the side panel. It's on Review with the same decisions. Accept something in one and watch the other update.
+10. Switch to the demo job tab. In the side panel, **Next → Auto-fill review**:
+    - Confirm your details.
+    - Click **Scan this page** (28 fields, sensitive ones left alone).
+    - Click **Fill**.
+11. Optional, on the landing step: set **Open Matchob in → Side panel**. The toolbar icon now opens the side panel. Set it back to **Popup** afterwards.
+12. Landing step → **Privacy & your data → Delete my data**. Both surfaces go back to the notice, then Create profile.
+
+### Demo script: web, ~4 minutes
+Setup: `npm run build:web && npm run preview:web`, or deploy `.output/web/`. Open it in a fresh browser profile.
+
+Run steps 1–5, 7, 8 and 12 from the extension script. There's no side panel or "Open Matchob in" setting on the web. Also show:
+- the step list on the left
+- reloading the page on Review, which keeps the decisions
+- the **Auto-fill review** step, which explains that autofill needs the extension
+
+## 10. Integration notes for other teams
+
+### AI (Noah, Duy, Javier)
+- [`types/analysis.ts`](frontend/types/analysis.ts) mirrors `ai/contracts/*.schema.json`; `parseAnalysis()` rejects responses that don't match. Change both in the same PR.
+- Review rules ([`reviewLogic.ts`](frontend/features/suggestions/reviewLogic.ts)). *Please confirm these:*
+  - Missing = `match: "missing"`.
+  - Supported can be accepted.
+  - Needs Confirmation requires the box.
+  - Unsupported can't be accepted as written; a rewrite must differ from the suggestion and needs the box.
+  - Any edit needs the box.
+  - Unverifiable evidence is shown as Needs Confirmation.
+- Saved decisions are re-checked on load by `restoreDecisions()`.
+
+### Data
+- The frontend imports `data/pdfParser.ts`, `resumeContactExtractor.ts`, `formFieldDetector.ts` and `autofillEngine.ts` directly. **Keep `pdfjs-dist` (6.4.299) and `dom-accessibility-api` (0.7.1) in sync** with `frontend/package.json`.
+- The two `DetectedField` types differ. The adapter is in [`entrypoints/autofill-scan.ts`](frontend/entrypoints/autofill-scan.ts).
+- `data/autofillEngine.ts` has one type assertion added for the frontend's stricter tsconfig (no behavior change; your 81 tests pass). *Please review.*
+- [`types/resumeData.ts`](frontend/types/resumeData.ts) is PROVISIONAL.
+
+### Cloud / backend (Carter, Tommy)
+- See §8: sign-in and callback URLs, **CORS for the web origin (P0)**, URLs, Bedrock settings, profile fields and the age question.
+
+## 11. Make a frontend change
+
+1. **Browser features** (storage, tabs, clipboard, auth): add them to the `Platform` interface and implement both `platform/extension.ts` and `platform/web.ts`. Never import `wxt/browser` elsewhere.
+2. **Component:** typed props, named export. `Button` spreads props after its own `className`, so don't pass `className` to it.
+3. **New screen in the flow:** add it to `popupPages` in [`App.tsx`](frontend/entrypoints/popup/App.tsx), to `steps` in [`web/WebApp.tsx`](frontend/web/WebApp.tsx), and a label in [`flow.ts`](frontend/utils/flow.ts), in the same order.
+4. **Server data:** add a function to the matching service, with **both** a real and a mock implementation. Validate responses, return friendly errors, and handle loading, empty and error states.
+5. **Check:** `npm run check`, `npm run build`, `npm run build:web`, then load the extension and click through.
+
+## 12. Commands
+
+From `frontend/`:
+
+| Command | What it does |
+| --- | --- |
+| `npm ci` | Exact locked install, then `wxt prepare` |
+| `npm run dev` / `npm run build` | Extension, default (`api`) mode → `.output/chrome-mv3/` |
+| `npm run dev:mock` / `npm run build:mock` | Extension, no backend (`.env.mock`) → `.output/chrome-mv3-mock/` |
+| `npm run dev:web` / `npm run build:web` / `npm run preview:web` | Web app → `.output/web/` (port 5175) |
+| `npm run check` | `tsc --noEmit` (also checks the imported `data/` files and both platform implementations) |
+| `npm run check:output` | Underscore-name check on `.output/chrome-mv3` alone |
+
+Dependencies added on this branch, each pinned to a version that was already present:
+- `pdfjs-dist` 6.4.299 and `dom-accessibility-api` 0.7.1: the versions `data/` locks.
+- `@vitejs/plugin-react` 6.1.2 (dev): the version WXT's React module already installs.
+
+## 13. Questions for the team
+
+- **Age field (backend, Carter/Tommy):** `POST /profile` requires `age` (13–120), but Matchob never uses it. Collecting age on a job-application tool is sensitive. **Can it be dropped or made optional?** Until then, the form asks for it with a note, and never sends a default.
+- **Sign-in:** Cognito Hosted UI with `chrome.identity` for the extension (no new packages, per `INTEGRATION_NEXT_STEPS.md`) or Amplify? The web stub uses a Hosted UI redirect. (Carter)
+- **CORS:** which web origins will the web app be served from? (Carter)
+- **`/suggestions` response shape:** AI contract vs `api-contracts.md`. (Duy, Carter)
+- **Web hosting:** S3 + CloudFront or Amplify Hosting? (Carter)
+- **Data team's resume JSON**, and where it's stored (`structuredJsonResume`?).
+- **Privacy notice wording:** team review before real users.
+- **"Open Matchob in" preference (Frontend Lead):** keep it only if the manual toolbar and restart checks in §16 pass. Otherwise keep just the "Open in side panel" button.
+
+## 14. GitHub workflow
+
+The root [`README.md`](README.md) sets the team rules: one branch per task, one focused pull request, no direct push to `main`. Link the GitHub issue and Notion task in the PR. Coordinate with the Frontend Lead before changing shared architecture, permissions or API contracts.
 
 ```bash
-git checkout main
-git pull origin main
+git checkout main && git pull origin main
 git checkout -b your-name/issue-short-title
-```
-
-Make focused edits, run the frontend checks above, then review and publish your work:
-
-```bash
-git status
-git diff
-git add FRONTEND_GUIDE.md
-git commit -m "Document frontend development workflow"
+npm run check && npm run build && npm run build:web   # from frontend/
+git add <the files you changed>
+git commit -m "Short description"
 git push -u origin your-name/issue-short-title
 ```
 
-The `git add` line is an **example for this guide**; stage the actual files you changed for another task. On GitHub, open a PR targeting `main`, describe what changed and how you tested it, link the issue and Notion task, and request review. The root README also documents optional `gh pr create --base main --fill` for users who have GitHub CLI installed.
+If your branch conflicts with newer `main`: `git fetch origin && git merge origin/main`, resolve, re-run the checks. Ask the other owner before choosing between competing contract changes.
 
-If your branch conflicts with newer `main`, fetch it and merge it into your feature branch:
-
-```bash
-git fetch origin
-git merge origin/main
-git status
-```
-
-Git marks conflicted files. Edit them to keep the intended combined result, remove conflict markers, then `git add` those files and `git commit`. Re-run `npm run check` and `npm run build` after resolving frontend conflicts. Ask the other owner before choosing between competing shared-contract changes. If pushing is denied, check that you are on your own branch and that your GitHub account has access; use the team's fork workflow if required.
-
-## 9. Troubleshooting
+## 15. Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| Install fails | **Project-specific:** use Node 22+ and run `npm install` inside `frontend/`; `postinstall` prepares WXT. **General:** inspect npm's error and network/registry access; try a fresh install after resolving it. |
-| Development runner does not start | **Project-specific:** confirm you are in `frontend/`, Chrome is installed, and `npm run dev` is the script. On PowerShell, use `npm.cmd` if the npm script is blocked. **General:** inspect terminal output and port/process conflicts. |
-| Extension is missing in Chrome | **Project-specific:** for manual loading, select `frontend/.output/chrome-mv3/` after `npm run build`, not the source folder; enable Developer mode in `chrome://extensions`. For the dev runner, check its terminal output. |
-| Changes do not appear | **Project-specific:** rebuild, click **Reload** on the Matchob extension card, then reopen the popup. The development runner may need the popup reopened. |
-| TypeScript errors | **Project-specific:** run `npm run check`; `tsconfig.json` uses strict checking and depends on generated `.wxt/` configuration. Run `npm install` if that generated configuration is missing. **General:** inspect the reported file and type rather than disabling checks. |
-| Missing environment variables | **Project-specific:** the frontend has no required `.env` file or API URL today. If new code expects one, agree on its name and setup with Infrastructure and document it. Backend environment files are a separate setup. |
-| API calls fail | **Project-specific:** this frontend currently makes no API calls. `resumeApi` mutations intentionally reject, and `getResumes()` is local. For new calls, check the agreed URL, running backend, request/response contract, auth, and browser console/Network tab. |
-| CORS error | **Project-specific:** no browser-to-backend or browser-to-S3 path has been configured. Coordinate the extension origin/host permissions and server or S3 CORS policy with Infrastructure. **General:** read the failing request and response in DevTools; changing only frontend headers cannot grant server permission. |
-| Git branch or push error | **Project-specific:** work on a feature branch and open a PR to `main`. **General:** run `git status`, check remote access, and confirm you have push permission or need a fork. |
+| Chrome: "Filenames starting with '_' are reserved…" | Something wrote an underscore-named file into the output (a build never does). Rebuild; `npm run check:output` names the culprit |
+| `Cannot find module 'pdf-lib'` / `pdfjs-dist` | Stale `node_modules`: `npm ci` |
+| Extension: "Cannot reach the local backend" | Start `dev.py`, or use `npm run build:mock` |
+| "configured for local testing only" | `WXT_API_BASE_URL` is remote; sign-in isn't enabled |
+| Stuck on Create profile after Delete my data (local `dev.py`) | Expected: the profile is gone. Create it again, or restart `dev.py` to re-seed |
+| Mock data won't go away | It's in IndexedDB: use Delete my data, or clear site data |
+| Web preview doesn't open | Allow pop-ups for the site |
+| Autofill: "Matchob can't read this page yet" | Click the Matchob icon on the job tab first, then scan |
+| Changes don't appear | Rebuild, **Reload** the extension card, reopen the popup |
+| Toolbar icon opens the side panel, but you want the popup | Landing step → **Open Matchob in → Popup**. Or remove `matchob.openIn` from the extension's `chrome.storage.local` and reload the extension |
+| "Open in side panel" does nothing | It must be clicked directly: Chrome only opens the side panel from a user click. Needs Chrome 116+ |
+| Popup and side panel disagree | Only while one is mid-edit; they settle on the last write. Reopen either one to reload the shared state |
 
-## 10. Start here: AI, Data & Infrastructure teams
+## 16. Manual checks (can't be automated headless)
 
-You can scan this section in a few minutes, then follow the linked files into your workstream.
+Use a normal (not headless) Chrome window. Build with `npm run build` (or `build:mock`) and load the output with **Load unpacked**.
 
-- [ ] Clone the repository, `cd frontend`, run `npm install` and `npm run dev`; open the Matchob popup in Chrome.
-- [ ] Read [`App.tsx`](frontend/entrypoints/popup/App.tsx) and [`types/index.ts`](frontend/types/index.ts) to understand navigation and shared shapes.
-- [ ] **AI:** inspect the input/review screens and [`mocks/recommendations.ts`](frontend/mocks/recommendations.ts); agree on an analysis contract before adding a service.
-- [ ] **Data:** inspect [`features/resumes/`](frontend/features/resumes/) and [`resumeApi.ts`](frontend/services/resumeApi.ts); agree on list, upload, mutation, and download payloads before wiring UI.
-- [ ] **Infrastructure:** inspect [`wxt.config.ts`](frontend/wxt.config.ts), [`services/README.md`](frontend/services/README.md), and [`backend/SAMproject/template.yaml`](backend/SAMproject/template.yaml); agree on API origin, permissions, auth, CORS, and error shape.
-- [ ] Run `npm run check` and `npm run build`; load the built Chrome extension to smoke test the popup. Use backend tests separately for backend routes.
-- [ ] Coordinate shared types, navigation, API contracts, and extension permissions with the Frontend Lead before changing them. Do not put secrets or AWS credentials in the frontend bundle.
+**A. Toolbar icon with the side panel preference**
+1. Click the Matchob icon. The **popup** opens: the default is Popup.
+2. In the popup, accept the notice and create a profile if asked. On the landing step, set **Open Matchob in → Side panel**. You should see "Saved. Clicking the Matchob icon now opens the side panel."
+3. Click somewhere else to close the popup, then click the Matchob icon again. **Expected:** the side panel opens on the step you were on, and no popup appears. Click the icon again: **expected:** the side panel closes (`openPanelOnActionClick` toggles it).
+4. In the side panel, on the landing step, set **Open Matchob in → Popup**. Click the icon. **Expected:** the popup opens again.
 
-### Decisions still needed
+**B. Preference survives a browser restart**
+1. Set **Open Matchob in → Side panel** as in A.
+2. Quit Chrome completely (all windows), then start it again.
+3. Click the Matchob icon. **Expected:** the side panel opens. The background worker reapplies the preference at startup (`runtime.onStartup`), so this should hold even if Chrome drops `action.setPopup` on restart.
+4. Optional: in `chrome://extensions`, click **service worker** on the Matchob card and run `await chrome.action.getPopup({})`. **Expected:** `""`. Then run `(await chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick`. **Expected:** `true`.
+5. Set the preference back to **Popup**.
 
-The teams need an agreed AI analysis request/response and trigger; resume list/upload/confirmation/download contracts, file limits, and error shapes; a browser-reachable upload URL for local testing; an extension-compatible Cognito login/token flow; API and S3 CORS plus extension host permissions; and whether Tailwind will actually be adopted. The backend's profile handler target also needs to be present and validated before anyone treats `GET /profile` as usable by the extension.
+If A3 or B3 fails, tell the Frontend Lead: per §13, the preference gets removed and only the **Open in side panel** button stays.
+
+**C. Popup → side panel at the same step** (also automated; worth seeing once)
+1. In the popup, go to **Job description** and type a title.
+2. Click **Open in side panel**. **Expected:** the popup closes, and the side panel opens on "Job description · 4 of 7" with your title.

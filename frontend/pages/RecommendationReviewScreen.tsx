@@ -1,14 +1,21 @@
-import { mockRecommendations } from '../mocks/recommendations';
+import { useMemo } from 'react';
+import { RecommendationReview } from '../features/suggestions/RecommendationReview';
+import { buildSuggestionsRequest, useFlow } from '../utils/flowState';
 
 export function RecommendationReviewScreen() {
-  return (
-    <section className="screen">
-      <p className="eyebrow">Sample data</p>
-      <h2>Recommendation review</h2>
-      <p>Future recommendations will appear here. For now, preview mock suggestions:</p>
-      <ul className="sample-list">
-        {mockRecommendations.map((item) => <li key={item.id}>{item.suggestion}</li>)}
-      </ul>
-    </section>
+  const { jobDescription, supportingContext, resume } = useFlow();
+  // Memoized on the inputs so the review only reloads when they change.
+  const request = useMemo(
+    () => buildSuggestionsRequest({ jobDescription, supportingContext, resume }),
+    [jobDescription, supportingContext, resume],
   );
+
+  const missing = [
+    !resume && 'choose a resume on the Resume context step',
+    !jobDescription.title.trim() && 'add a job title',
+    !jobDescription.text.trim() && 'paste the job description',
+  ].filter(Boolean);
+  const idleMessage = missing.length ? `To get suggestions, ${missing.join(', ')}.` : 'Ready for suggestions.';
+
+  return <RecommendationReview request={request} idleMessage={idleMessage} />;
 }

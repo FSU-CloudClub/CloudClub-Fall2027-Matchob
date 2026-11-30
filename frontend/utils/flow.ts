@@ -2,6 +2,7 @@
 export const flowSteps = [
   'Landing',
   'Resume vault',
+  'Resume context',
   'Job description',
   'Supporting context',
   'Recommendation review',

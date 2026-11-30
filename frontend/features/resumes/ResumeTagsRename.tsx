@@ -1,4 +1,3 @@
-// TODO: Sprint 1 - Resume Tags + Rename UI: add the editor and mutation controls.
 import { useState } from "react";
 import type { Resume } from "../../types";
 

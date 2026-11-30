@@ -19,8 +19,4 @@ export type JobDescription = {
   text: string;
 };
 
-export type Recommendation = {
-  id: string;
-  suggestion: string;
-  reason: string;
-};
+// AI suggestion types live in ./analysis.ts (they follow ai/contracts/).

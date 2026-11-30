@@ -1,0 +1,49 @@
+.af-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 13px;
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  background: var(--glass-card);
+  box-shadow: var(--glass-shadow);
+  font-size: 12px;
+}
+.af-card > summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+.af-card h3 { display: flex; justify-content: space-between; margin: 0; font-size: 13px; }
+.af-card h3 span,
+.af-card > summary span { color: var(--eyebrow); font-weight: 600; }
+.af-ok { margin-left: 6px; font-size: 11px; }
+.af-card .button { width: 100%; font-size: 12px; }
+
+.autofill-screen .af-note { color: var(--panel-muted); font-size: 11.5px; line-height: 1.4; }
+.autofill-screen .af-warn { color: var(--eyebrow); font-size: 11.5px; }
+.autofill-screen .af-error { color: #a43b2f; font-size: 11.5px; line-height: 1.4; }
+:root[data-theme='dark'] .autofill-screen .af-error { color: #ffa294; }
+
+.af-details { display: grid; gap: 6px; }
+.af-details label { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 8px; }
+.af-details span { color: var(--panel-muted); }
+.af-details input {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  background: var(--glass-surface);
+  color: var(--text);
+  font: inherit;
+}
+.af-details input:focus-visible { outline: 2px solid var(--eyebrow); outline-offset: 1px; }
+.af-confirm { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.af-confirm input, .af-row input { accent-color: var(--eyebrow); }
+
+.af-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.af-list li,
+.af-row { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-top: 1px solid var(--card-line); }
+.af-list li:has(> .af-row) { padding: 0; }
+.af-row { width: 100%; border-top: 0; cursor: pointer; }
+.af-list span { color: var(--panel-muted); }
+.af-list strong, .af-list em { margin-left: auto; max-width: 60%; overflow-wrap: anywhere; text-align: right; }
+.af-list strong { font-weight: 600; }
+.af-list em { color: var(--panel-muted); font-style: normal; font-size: 11px; }
+.af-outcome { display: grid; gap: 6px; }
