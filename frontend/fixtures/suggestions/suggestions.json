@@ -1,0 +1,24 @@
+{
+  "suggestions": [
+    {
+      "id": "1",
+      "suggestion": "Cut 5 hours of manual work a week for a campus office by writing Python scripts to clean survey data.",
+      "reason": "The posting asks for experience writing Python scripts to automate data work. Leading with the result makes that easy to spot."
+    },
+    {
+      "id": "2",
+      "suggestion": "Led the migration of weekly reports from Excel to SQL.",
+      "reason": "The posting lists leading a data migration project as a nice-to-have."
+    },
+    {
+      "id": "3",
+      "suggestion": "Set up automated deployments to Kubernetes with GitHub Actions so every merge to main goes live after tests pass.",
+      "reason": "The posting asks for experience deploying containerized applications on Kubernetes."
+    },
+    {
+      "id": "4",
+      "suggestion": "Add a Skills line for any infrastructure-as-code tools you have used, such as Terraform.",
+      "reason": "Terraform is listed as a nice-to-have."
+    }
+  ]
+}
