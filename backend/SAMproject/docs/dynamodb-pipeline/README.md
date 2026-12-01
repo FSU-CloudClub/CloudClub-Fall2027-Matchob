@@ -48,7 +48,6 @@ One item per user. Only `userId` is part of the table definition; DynamoDB doesn
 |---|---|---|
 | `userId` | String | Backend, from the token. Partition key |
 | `firstname`, `lastname`, `email`, `phoneNumber`, `major` | String | Client |
-| `age` | Number | Client |
 | `year` | String | Client: `freshman`, `sophomore`, `junior`, `senior`, `graduate` |
 | `websites` | List of strings | Client |
 | `resumes` | Map of resume ID → `{s3Key, name, tags, contentType, uploadedAt}` | Resumes pipeline |

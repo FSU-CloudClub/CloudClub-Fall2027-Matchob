@@ -33,7 +33,6 @@ When deployed, a bad token is rejected by API Gateway before the Lambda runs, so
 | `lastname` | string | Frontend | Required, non-empty |
 | `email` | string | Frontend | Required, valid email |
 | `phoneNumber` | string | Frontend | Required. A string so country codes and leading zeros survive |
-| `age` | number | Frontend | Required, whole number 13–120 |
 | `year` | string | Frontend | Required: `freshman`, `sophomore`, `junior`, `senior` or `graduate` |
 | `major` | string | Frontend | Required, non-empty |
 | `websites` | string[] | Frontend | Optional, defaults to `[]`. Each must start with `http://` or `https://` |
@@ -77,7 +76,6 @@ What `resumes` looks like on the profile:
   "lastname": "Lee",
   "email": "sarah@fsu.edu",
   "phoneNumber": "+18505551234",
-  "age": 20,
   "year": "junior",
   "major": "Computer Science",
   "websites": ["https://github.com/sarahlee"]

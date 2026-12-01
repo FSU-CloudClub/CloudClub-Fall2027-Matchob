@@ -25,7 +25,7 @@ Returns the signed-in user's full profile, including their `resumes` map.
 | Helper | Where | New or existing | Signature → returns |
 |---|---|---|---|
 | `get_user_id` | `matchob_common.auth` | Existing | `(event) → str \| None` |
-| `to_json` | `matchob_common.http` | Existing | Set once on the resolver. Turns `age` back into a number |
+| `to_json` | `matchob_common.http` | Existing | Set once on the resolver. Turns DynamoDB numbers back into JSON numbers |
 
 ## Errors
 | Condition | Status | `error` message | Log |
@@ -44,7 +44,7 @@ None. The `GetProfile` event and table-scoped read permission are in `templates/
 curl -i localhost:3001/profile -H "X-Local-User: u1"     # 404 before POST, 200 after
 curl -i localhost:3001/profile                           # 401
 ```
-The 200 body has `"age": 20`, a number, not `"20"`.
+The 200 body is the profile object, with no DynamoDB metadata.
 
 ## Gotchas
 - Returning `response` instead of `response["Item"]` sends DynamoDB's metadata to the client.

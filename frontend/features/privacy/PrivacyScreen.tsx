@@ -18,7 +18,7 @@ function PrivacyNotice() {
       )}
       <h3>What Matchob stores</h3>
       <ul>
-        <li><strong>On Matchob’s servers:</strong> your profile (name, email, phone, age, year, major, websites) and the resume files you upload, with their names and tags.</li>
+        <li><strong>On Matchob’s servers:</strong> your profile (name, email, phone, year, major, websites) and the resume files you upload, with their names and tags.</li>
         <li><strong>On this device:</strong> your job description and notes drafts. The text of the resume you chose and your accepted or rejected suggestions are kept {platform.sessionStoreLifetime}.</li>
       </ul>
       <h3>When you ask for suggestions</h3>

@@ -10,7 +10,7 @@ Changes only the fields the client sends and returns the full updated profile.
 1. `get_user_id(app.current_event.raw_event)`. `None` → 401.
 2. `read_json_body(app.current_event)`. Error → 400.
 3. `validate_fields(body, PROFILE_FIELDS, partial=True)`. Any non-empty subset. Error → 400.
-4. Build the update from the validated fields only: `SET #firstname = :firstname, #age = :age, ...`.
+4. Build the update from the validated fields only: `SET #firstname = :firstname, #major = :major, ...`.
 5. Use `attribute_exists(userId)` as the condition.
 6. `table.update_item(...)` with `ReturnValues="ALL_NEW"`.
 7. On `ConditionalCheckFailedException`, return 404 `Profile not found`; no follow-up read is needed.
@@ -51,11 +51,11 @@ None. The `UpdateProfile` event is in `templates/dynamodb-template.yaml`.
 ## Done when
 ```bash
 H=(-H "X-Local-User: u1" -H "Content-Type: application/json")
-curl -i -X PUT localhost:3001/profile "${H[@]}" -d '{"age":21}'                  # 200, other fields unchanged
+curl -i -X PUT localhost:3001/profile "${H[@]}" -d '{"major":"Math"}'            # 200, other fields unchanged
 curl -i -X PUT localhost:3001/profile "${H[@]}" -d '{}'                          # 400
 curl -i -X PUT localhost:3001/profile "${H[@]}" -d '{"defaultResume":"nope"}'    # 400, Unknown fields: defaultResume
 curl -i -X PUT localhost:3001/profile "${H[@]}" -d '{"defaultResume":null}'      # 400, Unknown fields: defaultResume
-curl -i -X PUT localhost:3001/profile -H "X-Local-User: nobody" -H "Content-Type: application/json" -d '{"age":30}'   # 404
+curl -i -X PUT localhost:3001/profile -H "X-Local-User: nobody" -H "Content-Type: application/json" -d '{"major":"Math"}'   # 404
 ```
 
 ## Gotchas

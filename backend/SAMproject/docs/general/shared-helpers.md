@@ -17,7 +17,7 @@ Each stack builds its own copy of the layer from `src/shared`, so a change here 
 | Function | Returns |
 |---|---|
 | `read_json_body(current_event)` | `(body, None)` or `(None, "Invalid JSON body")`. Pass `app.current_event`. `body` can be any JSON value, or `None` for an empty body, so always validate it next. |
-| `to_json(body)` | A JSON string. Pass it to the resolver once: `APIGatewayRestResolver(serializer=to_json)`. DynamoDB returns numbers as `Decimal`, and without this Powertools sends them as strings (`"age": "20"`). |
+| `to_json(body)` | A JSON string. Pass it to the resolver once: `APIGatewayRestResolver(serializer=to_json)`. DynamoDB returns numbers as `Decimal`, and without this Powertools sends them as strings (`"gpa": "3.5"`). |
 | `decimal_to_number(value)` | The `json.dumps` hook `to_json` uses. Whole numbers become `int`, others `float`. |
 
 ## `matchob_common.validators`

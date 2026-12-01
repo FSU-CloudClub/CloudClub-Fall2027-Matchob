@@ -4,7 +4,7 @@ import type { Profile } from '../services/profileApi';
 
 const profile = (websites: string[]): Profile => ({
   userId: 'u1', firstname: 'Alex', lastname: 'Rivera', email: 'alex@example.com', phoneNumber: '+18505550142',
-  age: 20, year: 'junior', major: 'Computer Science', websites,
+  year: 'junior', major: 'Computer Science', websites,
 } as Profile);
 const resumeLinks = { email: 'resume@example.com', linkedinUrl: 'https://linkedin.com/in/from-resume', githubUrl: 'https://github.com/from-resume' };
 
