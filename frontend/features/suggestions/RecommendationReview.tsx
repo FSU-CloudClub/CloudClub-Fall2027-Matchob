@@ -7,14 +7,14 @@ import { useFlow } from '../../utils/flowState';
 import { platform } from '@platform';
 import { AcceptedSummary } from './AcceptedSummary';
 import { RecommendationCard } from './RecommendationCard';
-import { PENDING, acceptedEntries, buildReviewItems, decisionsKeyFor, hashText, restoreDecisions, type Decision, type ReviewItem } from './reviewLogic';
+import { PENDING, acceptedEntries, buildReviewItems, restoreDecisions, type Decision, type ReviewItem } from './reviewLogic';
+import { ANALYSIS_PREFIX, DECISIONS_PREFIX, analysisStoreKeyFor, decisionsStoreKeyFor, reviewCounts } from './reviewSnapshot';
 import { SampleDataNotice } from './SampleDataNotice';
 import './RecommendationReview.css';
 
-/** Saved decisions live under this prefix in platform.sessionStore (cleared by Delete my data). */
-export const DECISIONS_PREFIX = 'matchob.decisions.';
-/** The last analysis (derived from resume text), also in sessionStore; one entry at a time. */
-export const ANALYSIS_PREFIX = 'matchob.analysis.';
+// The storage keys moved to ./reviewSnapshot.ts (shared with the web donut). Re-exported
+// so existing imports keep working.
+export { ANALYSIS_PREFIX, DECISIONS_PREFIX };
 
 type LoadState =
   | { status: 'idle' }
@@ -58,12 +58,12 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
   // The stored analysis is keyed by a hash of everything it was computed from (resume
   // text, job text, context; the sample in mock mode), so a change to either discards it.
   const analysisStoreKey = useMemo(
-    () => `${ANALYSIS_PREFIX}${hashText(JSON.stringify({ mock: isMock, scenario: isMock ? scenario ?? 'default' : null, request }))}`,
+    () => analysisStoreKeyFor({ isMock, scenario, request }),
     [isMock, scenario, request],
   );
 
   const show = useCallback(async (result: SuggestionsResult, signal: AbortSignal) => {
-    const key = `${DECISIONS_PREFIX}${decisionsKeyFor(result, request)}`;
+    const key = decisionsStoreKeyFor(result, request);
     // Restore before showing cards; restoreDecisions re-applies every accept rule.
     const restored = restoreDecisions(buildReviewItems(result.data), await platform.sessionStore.get(key));
     if (signal.aborted) return;
@@ -135,11 +135,7 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
     setDecisions(restored);
   }), []);
   const accepted = useMemo(() => acceptedEntries(items, decisions), [items, decisions]);
-  const counts = useMemo(() => {
-    const result = { accepted: 0, rejected: 0, pending: 0 };
-    for (const item of items) result[(decisions[item.key] ?? PENDING).state] += 1;
-    return result;
-  }, [items, decisions]);
+  const counts = useMemo(() => reviewCounts(items, decisions), [items, decisions]);
 
   return (
     <section className="screen rec-review" aria-labelledby="rec-review-title" aria-busy={load.status === 'loading'}>
