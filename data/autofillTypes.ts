@@ -22,6 +22,13 @@ export interface DetectedField {
   currentValue?: string;
   disabled?: boolean;
   readOnly?: boolean;
+  tagName?: string;
+  context?: string;
+  question?: string;
+  required?: boolean;
+  options?: { value: string; label: string; disabled?: boolean }[];
+  groupHasValue?: boolean;
+  radioOptionValue?: string;
 }
 
 export type MatchStatus =

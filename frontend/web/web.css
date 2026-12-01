@@ -183,6 +183,7 @@ body.web-page { background: var(--surface-page); }
 .web-gate-on-hero > .screen { padding-top: var(--space-6); }
 
 /* ── App steps ── */
+.web-steps[hidden], .web-card[hidden], .web-gate-on-hero[hidden] { display: none; }
 .web-body {
   display: grid;
   grid-template-columns: 220px minmax(0, 760px);

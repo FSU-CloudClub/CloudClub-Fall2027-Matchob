@@ -17,7 +17,7 @@ export type ResumeSection = { heading: string; lines: string[] };
 export type ParsedResume = {
   /** PROVISIONAL schema version so stored copies can be discarded when the shape changes. */
   schema: 'provisional-1';
-  source: { resumeId: string | null; fileName: string; contentType: string; parsedAt: string; pageCount: number };
+  source: { resumeId: string | null; fileName: string; contentType: string; parsedAt: string; pageCount: number; applicationAccount?: string };
   /** Full extracted text; this is what is sent to POST /suggestions as resumeText. */
   text: string;
   /** From data/resumeContactExtractor.ts (email, LinkedIn, GitHub only; ambiguous values are left out). */

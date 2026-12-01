@@ -43,7 +43,7 @@ None. The `CreateUser` event is in `templates/dynamodb-template.yaml`.
 
 ## Done when
 ```bash
-B='{"firstname":"Sarah","lastname":"Lee","email":"sarah@fsu.edu","phoneNumber":"+18505551234","age":20,"year":"junior","major":"CS"}'
+B='{"firstname":"Sarah","lastname":"Lee","email":"sarah@fsu.edu","phoneNumber":"+18505551234","year":"junior","major":"CS"}'
 curl -i -X POST localhost:3001/profile -H "X-Local-User: u1" -H "Content-Type: application/json" -d "$B"   # 201
 curl -i -X POST localhost:3001/profile -H "X-Local-User: u1" -H "Content-Type: application/json" -d "$B"   # 409
 curl -i -X POST localhost:3001/profile -H "X-Local-User: u2" -H "Content-Type: application/json" -d '{"firstname":"A"}'   # 400 lastname is required

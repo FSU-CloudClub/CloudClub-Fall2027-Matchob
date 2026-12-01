@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { platform } from '@platform';
 
-// Sign-in state for display. Matchob is guest by default: the flow stays open
-// without an account, and only live suggestions need sign-in. This only changes
-// what the page shows. API Gateway still checks the token on every call.
+// Sign-in state for display. With the deployed backend, the profile, resumes and live
+// suggestions all need sign-in (ProfileGate asks first). With the local or mock backend,
+// only live suggestions do. This only changes what the page shows: API Gateway still
+// checks the token on every call.
 
 export type AuthSession =
   | { status: 'off' }          // sign-in not enabled (extension, mock and demo builds)
@@ -29,10 +30,15 @@ export function useAuthSession(): AuthSession {
   useEffect(() => {
     if (!platform.auth.enabled) return;
     let active = true;
-    void platform.auth.getIdToken().then((token) => {
-      if (active) setSession(token ? { status: 'signedIn', email: idTokenEmail(token) } : { status: 'signedOut' });
-    });
-    return () => { active = false; };
+    const read = () => {
+      void platform.auth.getIdToken().then((token) => {
+        if (active) setSession(token ? { status: 'signedIn', email: idTokenEmail(token) } : { status: 'signedOut' });
+      });
+    };
+    read();
+    // Signed in or out here, in the other surface, or the API rejected the token.
+    const unsubscribe = platform.auth.subscribe(read);
+    return () => { active = false; unsubscribe(); };
   }, []);
   return session;
 }

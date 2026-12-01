@@ -41,12 +41,16 @@ Decided by Noah, 2026-10-30. Set these in the club's Bedrock console.
   - `US_SOCIAL_SECURITY_NUMBER`: block on input and output. It never belongs on a resume.
   - Custom regex `birth-date`: no action on input, block on output. People with a birth
     date on their resume can still use Matchob, but it never appears in a rewrite.
-    `\b([Dd]ate [Oo]f [Bb]irth|DOB|[Bb]orn)\b|\b\d{1,2}[/.-]\d{1,2}[/.-](19|20)\d{2}\b|\b(19|20)\d{2}-\d{2}-\d{2}\b`
+    `\b([Dd]ate [Oo]f [Bb]irth|DOB|[Bb]orn)\b|\b\d{1,2}[/.-]\d{1,2}[/.-](19\d{2}|200\d)\b|\b(19\d{2}|200\d)-\d{2}-\d{2}\b`
+    Noah's November 30 correction: numeric dates after 2009 are allowed; explicit DOB labels
+    still block. Older project dates can still block. D1–D5 pass on published guardrail
+    version 2; the deployment owner must select that version explicitly.
 - **No masking:** Bedrock reports a mask the same way as a block (`guardrail_intervened`),
   and Backend's code turns both into an error, so masking would only hide the reason.
 
-Still to test in the console: whether the saved prompt can mark the resume as the
-grounding source. If it can't, the grounding check has nothing to compare against.
+The current normal backend call does not supply grounding-source/query qualifiers.
+Bullet-only grounding tests are a separate calibration path; the live deterministic
+checker requires confirmation on changed wording instead of claiming to prove meaning.
 
 ## The rest of the prompt
 

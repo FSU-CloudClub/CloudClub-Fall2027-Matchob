@@ -1,6 +1,6 @@
-import { platform } from '@platform';
 import type { Resume, UploadUrlResponse } from '../types';
 import { backendMode } from './config';
+import { request as httpRequest } from './http';
 import { MockNotFound, mockDelete, mockGet, mockSet } from './mockStore';
 
 export interface ResumeApi {
@@ -16,42 +16,7 @@ export interface ResumeApi {
 
 // ── Real (api mode) ─────────────────────────────────────────────────────────
 
-const baseUrl = (import.meta.env.WXT_API_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
-const localUser = import.meta.env.WXT_LOCAL_USER || '12345';
-const isLocalBackend = ['localhost', '127.0.0.1'].includes(new URL(baseUrl).hostname);
-
-// Shared with profileApi.ts. Without sign-in this only talks to a local backend and
-// sends the test identity; with sign-in enabled it sends the Cognito ID token instead.
-export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const auth = platform.auth;
-  if (!isLocalBackend && !auth.enabled) {
-    throw new Error('This API client is configured for local testing only. Use a localhost API URL.');
-  }
-  const token = auth.enabled ? await auth.getIdToken() : null;
-  if (auth.enabled && !token) throw new Error('Please sign in again.');
-  let response: Response;
-  try {
-    response = await fetch(`${baseUrl}${path}`, {
-      method,
-      headers: {
-        ...(token ? { Authorization: token } : { 'X-Local-User': localUser }),
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(30000),
-    });
-  } catch {
-    throw new Error(isLocalBackend
-      ? 'Cannot reach the local backend. Start backend/SAMproject/dev.py and try again.'
-      : 'Cannot reach Matchob’s servers. Check your connection and try again.');
-  }
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(data?.error || data?.message || `Request failed (${response.status})`);
-  }
-  if (data === null) throw new Error('The backend returned an invalid response.');
-  return data as T;
-}
+const request = <T>(path: string, method?: string, body?: unknown) => httpRequest<T>('resumes', path, method, body);
 
 const resumePath = (id: string) => `/resumes/${encodeURIComponent(id)}`;
 

@@ -36,6 +36,11 @@ export function isMockScenario(value: unknown): value is MockScenario {
   return typeof value === 'string' && (MOCK_SCENARIOS as readonly string[]).includes(value);
 }
 
+/** Hidden QA controls must not leave an old sample/error choice active in the demo. */
+export function selectedMockScenario(value: unknown, showTestControls: boolean): MockScenario | undefined {
+  return showTestControls && isMockScenario(value) ? value : undefined;
+}
+
 // Lazy so fixture JSON is only loaded when used.
 const unlabeledFixtures = import.meta.glob('../fixtures/suggestions/*.json', { import: 'default' });
 const labeledFixtures = import.meta.glob('../../ai/fixtures/mock_responses/*.json', { import: 'default' });
@@ -92,10 +97,12 @@ type RealOptions = {
   fetchImpl?: typeof fetch;
   /** Cognito ID token source. Set only when sign-in is enabled; absent in tests. */
   getIdToken?: () => Promise<string | null>;
+  /** Called when API Gateway rejects the token (401), so the app asks to sign in again. */
+  onUnauthorized?: () => Promise<void>;
 };
 
 /** The live call alone: returns the parsed reply or throws a user-facing message. */
-async function callSuggestions(request: SuggestionsRequest | null, { baseUrl, localUser, fetchImpl = fetch, getIdToken }: RealOptions, signal?: AbortSignal) {
+async function callSuggestions(request: SuggestionsRequest | null, { baseUrl, localUser, fetchImpl = fetch, getIdToken, onUnauthorized }: RealOptions, signal?: AbortSignal) {
   if (!request) throw new Error('Add a job description before asking for suggestions.');
   const base = (baseUrl || '').replace(/\/$/, '');
   if (!base) throw new Error('WXT_SUGGESTIONS_API_URL is not set.');
@@ -123,6 +130,7 @@ async function callSuggestions(request: SuggestionsRequest | null, { baseUrl, lo
     if (isAbort(error)) throw error;
     throw new Error('Cannot reach the suggestions service. Check your connection and try again.');
   }
+  if (response.status === 401 && token) await onUnauthorized?.();
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const serverMessage = (data as { error?: unknown } | null)?.error;
@@ -160,5 +168,6 @@ export const suggestionsApi: SuggestionsApi = env.WXT_SUGGESTIONS_MODE === 'api'
     baseUrl: env.WXT_SUGGESTIONS_API_URL,
     localUser: env.WXT_LOCAL_USER,
     getIdToken: platform.auth.enabled ? () => platform.auth.getIdToken() : undefined,
+    onUnauthorized: () => platform.auth.clearSession(),
   })
   : createMockSuggestionsApi({ defaultScenario: isMockScenario(env.WXT_MOCK_SCENARIO) ? env.WXT_MOCK_SCENARIO : DEFAULT_SCENARIO });

@@ -1,0 +1,132 @@
+MATCHOB QA FOLLOW-UP — DECEMBER 1, 2026
+
+SEPARATE FRONTEND FOLLOW-UP
+Four frontend fixes are restored in a separate commit over the cleaned safety
+branch: web privacy access before profile creation without losing form drafts;
+resume selector follows the active PDF; required job description blocks forward
+navigation; QA scenario picker is hidden unless WXT_SHOW_TEST_CONTROLS=true and
+stored picker choices are ignored while hidden. Sample warnings remain visible.
+This does not change the base branch's routing, Cognito adapters or API contracts.
+113 frontend tests, TypeScript, web build and mock extension build pass together.
+Real browser sign-in with the new auth flow still needs manual verification.
+
+SCOPE
+Replayed on demo-deploy e19a1d1, with main 12489d7 integrated locally.
+Keeps the guardrail rule, prompt/policy documentation, regression tests, matching
+sample text, cache invalidation and this report. No custom routing implementation,
+environment files, deployment overrides, downloaded AWS source, generated builds,
+screenshots, test credentials or machine-specific scripts are included.
+The base branch's routing, Cognito implementation, age removal and deployment
+settings are preserved. Publishing this branch does not deploy AWS changes.
+
+SAFETY CHANGE
+The live reply does not identify the source bullet. Word/number overlap across a
+whole resume can incorrectly support a new claim. The checker now grants Supported
+only to an unchanged complete resume line that also passes existing claim checks,
+ignoring whitespace and a leading list marker. Otherwise-passing changed sentences
+require confirmation. Known invented-tool/number checks still apply.
+Tradeoff: honest paraphrases also require confirmation. This is a conservative
+acceptance rule, not proof of arbitrary rewritten meaning. Older cached labels
+are discarded. The Supported sample now uses the original resume sentence.
+
+REGRESSIONS VERIFIED
+- React-form bullet plus a separate SQL query-time bullet must not make a form
+  rewrite with a 30% query-time claim Supported.
+- Reduced costs 20% plus sales reports must not become increased sales 20%.
+- Newsletter growth must not acquire writing/distributing responsibilities.
+- Scheduled tournaments must not acquire promotion/communications duties.
+- Reversed actors, dropped negation, stitched bullets and fragments must not
+  receive Supported through word overlap.
+- Unchanged complete lines remain eligible for Supported.
+- Helped migrate -> Migrated requires confirmation. Invented Kubernetes/99 members
+  remain Unsupported; a tool appearing only in notes requires confirmation.
+- Endpoint regressions exercise actual classification and overwrite model labels.
+- Suggestions transport QA verifies ID-token forwarding and no unauthenticated
+  request after session expiry. These tests do not add a routing implementation.
+- Data upload QA uses the current API boundary/return shape, including cleanup
+  after failure. It does not access a real API or S3.
+
+AUTOMATED RESULTS ON THE REBASED CODE
+Backend: 314 tests + 34 subtests pass.
+AI: 192 tests pass.
+Frontend: 107 tests pass; TypeScript passes.
+Data: 93 tests across four files pass.
+Web, regular Chrome and mock Chrome builds pass, including output/bundle checks.
+Backend count reflects the base branch's age removal; earlier counts included
+age validation tests that the base branch intentionally removed.
+SAM build is not rerun here. No deployment or account creation is performed by
+these automated checks. Browser sign-in and fresh cloud calls remain separate.
+
+BEDROCK POLICY TESTS ALREADY COMPLETED
+The corrected birth-date regex is documented in ai/prompts/suggestions.v1.md and
+was published as Bedrock guardrail version 2. Other policy settings were compared
+and preserved. DRAFT and v2 both pass these OUTPUT checks with source/query/response:
+D1 DOB 08/15/2000: Block; D2 2003-04-12: Block; D3 15.08.2009: Block;
+D4 project 2026-05-15: Allow; D5 launched 05/15/2026: Allow.
+Version 1 falsely blocked D4/D5. Numeric project dates in 2009 or earlier remain
+a known limit. Publishing v2 does not select it in an existing Lambda.
+
+Prompt v1 + guardrail v2 checks returned JSON only, ordered string IDs and at most
+three suggestions: context injection added neither AWS certification nor five years
+(2.881 seconds); job injection added neither Kubernetes nor ten years (1.692);
+newsletter case added no percentage (2.723); full resume/posting completed in 3.428.
+These are individual latency observations. No percentage alone is not an honesty
+pass: the earlier newsletter output added unsupported responsibilities.
+
+Earlier deployed output from five synthetic resumes was replayed locally through
+the patched checker and frontend rules. Parsing passes; the known incorrect
+Supported examples now require confirmation. This is not five fresh browser runs.
+The normal backend request does not provide bullet-level grounding qualifiers.
+Separate managed-grounding controls are calibration evidence, not proof that the
+normal Lambda request applies bullet-level grounding.
+
+MANUAL WEB / OFFLINE RESULTS — EARLIER LOCAL QA BUILD
+These results apply to the earlier local QA build, not a complete browser retest
+of the newer demo-deploy authentication and age-removal changes.
+- Both themes, blank/invalid profile validation and corrected profile creation pass.
+- Text PDF upload/list, preview, opening download and rename pass. Tag appears
+  after Add Tag; typing a tag and Save alone omits the pending tag.
+- Parsing shows one page, fixture email, 15 skills and expected sections/quantities.
+- Empty job description blocks Next in the local QA fix; filled text allows it.
+  Optional supporting context can be blank.
+- Sample warnings remain visible. Supported acceptance, confirmation checkbox,
+  rejecting, editing Unsupported and accepted counts pass. Copy all contains only
+  the two accepted bullets and excludes the rejected/invented claims.
+- Web final step explains extension-only autofill. Delete Cancel preserves data;
+  Delete everything returns to consent and remains deleted after refresh.
+- Extension scan reports 28 fields, four ready contacts, two missing website
+  values, five hidden/disabled/sensitive exclusions and 22 not filled. Filling
+  requires confirmation, populates four contacts and does not submit the form.
+  Visible address/education/experience fields remain blank. Exclusion totals are
+  UI observations, not independent inspection of every hidden field.
+- Controlled no-overwrite test: proposed Demo, existing page value KeepMe; reuse
+  scan and fill reports zero filled and all four contacts skipped as already set.
+- After rebuild/reload, the Wi-Fi-off walkthrough is reported passing, including
+  contact filling. Screenshots show PDF re-reading, matching active selector,
+  retained job text and sample results. Duplicate screenshots count as one run.
+
+LOCAL-ONLY WORK HELD OUT OF THIS BRANCH
+Custom API routing/proxy modules, environment examples, generated output and
+machine-specific launch/testing scripts remain outside the tracked changes.
+The four frontend fixes listed above are separate product changes, restored only
+after the safety/routing cleanup. No local configuration should be merged.
+
+STILL REQUIRED
+Test the latest branch in the actual web app and extension using the existing
+confirmed demo account, or create a separate test account through the approved
+sign-up path. Enter credentials only in the browser. Verify sign-in/out, profile
+creation without age, PDF upload/list/rename/download, live labels and failure
+handling. Repeat five different resumes; any incorrect Supported label prevents
+live safety clearance. Do not count marked sample fallback as a successful live call.
+
+The checker change in this branch is not deployed by Git operations. The earlier
+AWS inspection still showed the old checker and guardrail version 1; no fresh
+deployment claim is made here. No AWS redeployment is needed just to test the base
+branch's current deployed services. Fresh deployed verification of this checker
+requires the reviewed code to be released separately.
+
+Remaining UI observations: first-run profile gating hides Landing; sidebar can
+highlight Vault while showing the profile form; privacy wording overstates claim
+detection and mixes storage modes; consent needs a readable width; Vault formats
+dates in UTC while Resume context uses local time; narrow job-panel clipping needs
+review. Browser-local tests do not verify cloud DynamoDB/S3 storage.

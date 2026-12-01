@@ -46,7 +46,7 @@ All builds pass: `npm run check` (tsc), `npm test`, `npm run build`, `npm run bu
 | Item | Blocked on | Owner |
 | --- | --- | --- |
 | Real sign-in + deployed API URLs | Cognito decision; stack outputs for the three APIs; CORS (Carter is adding it) | Carter |
-| Drop `age` from Create profile | Backend removes it from `POST /profile` first; the form keeps it until then | Carter, Tommy |
+| Drop `age` from Create profile | Done: removed from `POST /profile` and the form together | Carter, Tommy |
 | Real suggestions | Bedrock config not deployed yet, so live calls fail (the app shows sample data under a notice) | Carter |
 | Proper JD / context screens | — | Nalo |
 | Data team's resume JSON | Not in repo; `types/resumeData.ts` is PROVISIONAL | Data lead |
@@ -307,7 +307,7 @@ Priority: **P0** = needed to demo against a real backend; **P1** = needed before
 | Host permissions (extension) | Manifest | execute-api, S3, amazoncognito hosts | — | localhost only | P0 | Confirm exact hosts/region |
 | Resume routes | `GET /resumes`, `POST /resumes/upload-url`, `PATCH`/`DELETE /resumes/{id}`, `GET /resumes/{id}/download-url` (all exist) | see `api-contracts.md` | `Authorization: <ID token>`; locally `X-Local-User` | Real (local) + mock | P0 | Fill `UploadBucketName` in `samconfig.toml` |
 | Profile read | `GET /profile` (exists) | → profile; 404 = none | Token | **Used by the profile gate** and autofill | P0 | — |
-| **Create profile** | `POST /profile` (exists) | `{firstname, lastname, email, phoneNumber, age (13–120, int), year (freshman…graduate), major, websites? (http/https list)}` → 201; 409 if exists | Token | **UI built** (Create profile screen) | P0 | **`age` removal pending (backend).** The form keeps asking for it, with a note, until `POST /profile` stops requiring it. The frontend never sends a default age. Then remove the field and its check in `profileValidation.ts` |
+| **Create profile** | `POST /profile` (exists) | `{firstname, lastname, email, phoneNumber, year (freshman…graduate), major, websites? (http/https list)}` → 201; 409 if exists | Token | **UI built** (Create profile screen) | P0 | `age` was removed; the backend now rejects it as an unknown field |
 | Update profile | `PUT /profile` (exists) | partial fields → profile | Token | Client only (no edit screen) | P2 | — |
 | Delete my data | `DELETE /profile` (exists) | → `{message}`; 404 = nothing | Token | Used; returns to Create profile | P1 | Known gap: if S3 cleanup fails after the profile is deleted, files remain and a retry returns 404 |
 | Suggestions | `POST /suggestions` (exists) | `{resumeText, jobDescription:{title, company?, text}, supportingContext?}` → `{suggestions:[{id, suggestion, reason, guardrail}]}` (**settled**, `api-contracts.md`; `guardrail` set by the backend) | Token | Mock; api mode validates the reply and falls back to marked sample data on failure | P0 | **Bedrock config pending:** deploy `PromptArn`, `BedrockModelResourceArns`, `GuardrailId`, `GuardrailVersion` (empty in `samconfig.toml`). Until then real calls fail. Make the console prompt return exactly the contract shape |
@@ -331,13 +331,13 @@ The manifest `key` in [`wxt.config.ts`](frontend/wxt.config.ts) pins the extensi
 
 ### Works end to end (verified on the built output)
 - **Web app on mocks:**
-  - new user → privacy → create profile (validation, typed age) → Vault upload → preview tab → rename → Resume context → job description → review → accept two → summary and Copy all (clipboard checked)
+  - new user → privacy → create profile (validation) → Vault upload → preview tab → rename → Resume context → job description → review → accept two → summary and Copy all (clipboard checked)
   - reload keeps the decisions; tampered storage can't accept blocked items
   - Autofill step shows the extension-only message
   - Delete my data → notice → Create profile
   - no backend requests; no horizontal scroll at phone width
 - **Extension, mock build (real Chrome):** the same flow, including the preview tab, a decision kept across popup reopen in `chrome.storage.session`, and Delete my data. Zero backend requests.
-- **Extension, default build (real Chrome, fake backend server):** new user → Create profile (`POST` received with the typed age) → Vault works; an existing user skips Create profile. Popup, preview tab, the real side panel opened from the popup, scan (28 fields, 5 sensitive skipped) and fill on the demo page.
+- **Extension, default build (real Chrome, fake backend server):** new user → Create profile (`POST` received) → Vault works; an existing user skips Create profile. Popup, preview tab, the real side panel opened from the popup, scan (28 fields, 5 sensitive skipped) and fill on the demo page.
 - **Popup and side panel together (real Chrome, mock build), with both surfaces open at once:**
   - starting in the side panel: accepting the notice and creating a profile there moves the popup on live
   - the side panel follows the popup's step and typed job text, and the popup follows the side panel's step and context
@@ -370,7 +370,7 @@ The manifest `key` in [`wxt.config.ts`](frontend/wxt.config.ts) pins the extensi
 Setup: `npm run build:mock`, load `.output/chrome-mv3-mock/`, serve `demo-site/`, keep `data/fixtures/alex.pdf` handy.
 
 1. Click the Matchob icon. The notice says **Demo mode**. Click **I understand and agree**.
-2. **Create profile:** submit it empty to show the validation, then fill it in. Point out the age note.
+2. **Create profile:** submit it empty to show the validation, then fill it in.
 3. **Get Started → Vault → Upload new:** upload `alex.pdf`, then click its name to open the preview tab.
 4. **Next → Resume context:** contact, skills, sections.
 5. **Next → Job description:** Next is disabled while the title is empty ("Add a job title to continue."). Type a title and paste the demo posting.
@@ -421,7 +421,7 @@ Run steps 1–5, 7, 8 and 12 from the extension script. Step 5: Next stays disab
 - [`types/resumeData.ts`](frontend/types/resumeData.ts) is PROVISIONAL.
 
 ### Cloud / backend (Carter, Tommy)
-- See §8: sign-in and callback URLs, **CORS for the web origin (P0)**, URLs, Bedrock settings, profile fields and the age question.
+- See §8: sign-in and callback URLs, **CORS for the web origin (P0)**, URLs, Bedrock settings, profile fields.
 
 ## 11. Make a frontend change
 
@@ -452,7 +452,7 @@ Dependencies added on this branch, each pinned to a version that was already pre
 
 ## 13. Questions for the team
 
-- **Age field (backend, Carter/Tommy):** decided: it goes. **Removal pending in the backend.** Until `POST /profile` stops requiring it, the form asks for it with a note and never sends a default.
+- **Age field (backend, Carter/Tommy):** done. Removed from `POST /profile`, `PUT /profile` and the Create profile form.
 - **Sign-in:** Cognito Hosted UI with `chrome.identity` for the extension (no new packages, per `INTEGRATION_NEXT_STEPS.md`) or Amplify? The web stub uses a Hosted UI redirect. Callback URLs to register: `https://dgdmadlibgpinhfhppjdfgjgjpbiodpc.chromiumapp.org/` and `http://localhost:5175/` (§8). (Carter)
 - **CORS:** Carter is adding it. Which web origins will the web app be served from? `http://localhost:5175` for dev. (Carter)
 - ~~`/suggestions` response shape~~ **Settled:** `api-contracts.md`, `{suggestions:[{id, suggestion, reason, guardrail}]}` (§7). Still pending: the Bedrock config deploy (Carter).

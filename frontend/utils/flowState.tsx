@@ -3,6 +3,8 @@ import { platform } from '@platform';
 import type { SuggestionsRequest } from '../types/analysis';
 import type { ParsedResume } from '../types/resumeData';
 import { flowSteps } from './flow';
+import { expandedAutofill } from '../features/autofill/expandedConfig';
+import { applicationAccount, APPLICATION_RESUME_OWNER } from './applicationIdentity';
 
 // One flow state for every surface (extension popup, side panel, web app). Each surface
 // mounts its own FlowProvider; they stay in sync through storage change events:
@@ -76,12 +78,30 @@ function toResume(raw: unknown): ParsedResume | null {
 
 /** The parsed resume saved for this session, or null. */
 export async function readSessionResume(): Promise<ParsedResume | null> {
-  return toResume(await platform.sessionStore.get<ParsedResume>(RESUME_KEY));
+  const resume = toResume(await platform.sessionStore.get<ParsedResume>(RESUME_KEY));
+  if (expandedAutofill && platform.auth.enabled && resume) {
+    const account = await applicationAccount();
+    const owner = await platform.sessionStore.get<string>(APPLICATION_RESUME_OWNER);
+    if (!account || owner !== account || resume.source.applicationAccount !== account) return null;
+  }
+  return resume;
 }
 
 async function writeSessionResume(resume: ParsedResume | null) {
+  if (expandedAutofill && platform.auth.enabled && resume) {
+    const account = await applicationAccount();
+    if (!account || resume.source.applicationAccount !== account) return false;
+    await platform.sessionStore.set(APPLICATION_RESUME_OWNER, account);
+  }
+  // Application corrections belong to one selected/rescanned resume only.
+  await platform.sessionStore.remove('matchob.applicationDraft.v1');
   if (resume) await platform.sessionStore.set(RESUME_KEY, resume);
   else await platform.sessionStore.remove(RESUME_KEY);
+  if (expandedAutofill && platform.auth.enabled && resume && await applicationAccount() !== resume.source.applicationAccount) {
+    await platform.sessionStore.remove(RESUME_KEY);
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -153,11 +173,22 @@ export function FlowProvider({ children }: PropsWithChildren) {
       platform.localStore.subscribe<string>(SCENARIO_KEY, (value) => setScenarioState(value ?? undefined)),
       platform.sessionStore.subscribe(RESUME_KEY, (key, value) => {
         if (key !== RESUME_KEY) return;
+        if (expandedAutofill) {
+          void readSessionResume().then(next => setResumeState(current => same(current, next) ? current : next));
+          return;
+        }
         const next = toResume(value);
         setResumeState((current) => (same(current, next) ? current : next));
       }),
     ];
     return () => { for (const unsubscribe of unsubscribers) unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!expandedAutofill) return;
+    return platform.auth.subscribe(() => {
+      void readSessionResume().then(next => setResumeState(current => same(current, next) ? current : next));
+    });
   }, []);
 
   // Only local edits write to storage; values adopted from the other surface are never
@@ -187,8 +218,12 @@ export function FlowProvider({ children }: PropsWithChildren) {
     editDraft((current) => ({ ...current, supportingContext: value }));
   }, [editDraft]);
   const setResume = useCallback((next: ParsedResume | null) => {
-    setResumeState(next);
-    void writeSessionResume(next);
+    if (expandedAutofill) {
+      void writeSessionResume(next).then(saved => { if (saved) setResumeState(next); });
+    } else {
+      setResumeState(next);
+      void writeSessionResume(next);
+    }
   }, []);
 
   const value = useMemo<FlowContextValue>(() => ({

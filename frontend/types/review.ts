@@ -29,7 +29,8 @@ export function parseFixture(value: unknown): ReviewData {
   return { shape: 'labeled', analysis: parseAnalysis(value) };
 }
 
-const STORED_VERSION = 2;
+// Discard labels cached before the conservative live-verification rule was introduced.
+const STORED_VERSION = 3;
 type StoredResult = { v: typeof STORED_VERSION; origin: 'live' | 'sample'; data: ReviewData };
 
 /** The form saved in sessionStore. Fallback results are never stored, so a later visit retries live. */

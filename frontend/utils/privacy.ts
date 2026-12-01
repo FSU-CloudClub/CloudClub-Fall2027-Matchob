@@ -1,8 +1,9 @@
 import { platform } from '@platform';
+import { expandedAutofill } from '../features/autofill/expandedConfig';
 
 // Privacy notice acceptance, stored on this device. Bump the version when the
 // notice changes materially so everyone sees and accepts the new one.
-export const PRIVACY_VERSION = '2026-11-draft-1';
+export const PRIVACY_VERSION = expandedAutofill ? '2026-12-expanded-1' : '2026-11-draft-1';
 const KEY = 'matchob.privacyAccepted';
 
 export function hasAcceptedPrivacy(): boolean {

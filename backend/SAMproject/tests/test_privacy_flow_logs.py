@@ -18,7 +18,7 @@ MARKERS = (
 RESUME_TEXT = "\n".join(MARKERS[:4])
 PROFILE = {
     "firstname": MARKERS[0], "lastname": "Canary", "email": MARKERS[1],
-    "phoneNumber": MARKERS[2], "age": 22, "year": "senior", "major": MARKERS[3],
+    "phoneNumber": MARKERS[2], "year": "senior", "major": MARKERS[3],
 }
 SUGGESTIONS = {
     "resumeText": RESUME_TEXT,

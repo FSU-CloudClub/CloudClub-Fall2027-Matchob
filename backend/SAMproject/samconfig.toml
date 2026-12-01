@@ -3,7 +3,7 @@
 version = 0.1
 
 [default.global.parameters]
-stack_name = "test"
+stack_name = "univ-proj-backend"
 region = "us-east-1"
 
 [default.build.parameters]
@@ -17,13 +17,12 @@ lint = true
 capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
 confirm_changeset = true
 resolve_s3 = true
-# Uncomment and fill in from the Bedrock console before deploying (docs/bedrock-pipeline/README.md).
-# parameter_overrides = "PromptArn=arn:aws:bedrock:<region>:<account>:prompt/<id>:<version> BedrockModelResourceArns=<model-arn>,<inference-profile-arn-if-used> GuardrailId=<id> GuardrailVersion=<version>"
+# Values from the Bedrock console (docs/bedrock-pipeline/README.md).
+parameter_overrides = "PromptArn=arn:aws:bedrock:us-east-1:643679651653:prompt/PND5XNOUEX:1 BedrockModelResourceArns=arn:aws:bedrock:us-east-1:643679651653:inference-profile/us.anthropic.claude-sonnet-4-6,arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-6,arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-6,arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-6 GuardrailId=ut0ctspkw523 GuardrailVersion=2 UploadBucketName=univ-proj-backend-resumesstack-gtd6ch-uploadbucket-qgn051xrwlyx"
 stack_name = "univ-proj-backend"
 s3_prefix = "univ-proj-backend"
 region = "us-east-1"
 profile = "univ-dev"
-parameter_overrides = "PromptArn=\"\" BedrockModelResourceArns=\"\" GuardrailId=\"\" GuardrailVersion=\"\""
 image_repositories = []
 
 [default.package.parameters]

@@ -1,6 +1,25 @@
 /* Header controls, hand-off card and the "Open Matchob in" setting (popup and side panel). */
-.brand .header-actions { display: inline-flex; align-items: center; min-width: 0; margin-left: auto; }
+.brand .header-actions { display: inline-flex; align-items: center; min-width: 0; gap: var(--space-2); margin-left: auto; }
 .brand .header-actions + .theme-toggle { margin-left: 6px; }
+
+/* Auth adds another action to the redesigned band. Keep its pills on a second
+   row so they never overlap the theme switch in a narrow extension surface. */
+.app-band .brand {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.app-band .brand > .brand-mark { grid-column: 1; grid-row: 1; }
+.app-band .brand > .brand-name { grid-column: 2; grid-row: 1; }
+.app-band .brand > .theme-toggle { grid-column: 3; grid-row: 1; margin-left: 0; }
+.app-band .brand > .header-actions {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-left: 0;
+}
+.app-band .header-actions:empty { display: none; }
 
 /* "Open in side panel", on the garnet header band. */
 .open-panel {

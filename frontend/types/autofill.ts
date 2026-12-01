@@ -1,8 +1,14 @@
 import type { DetectedField } from '../../data/autofillTypes';
 
+
 /** What the injected scan script returns from the job page. */
 export type PageScan = {
   url: string;
+  scanId?: string;
+  tabId?: number;
+  documentId?: string;
+  /** Marker on the included sample application; expanded demo filling requires it. */
+  demoApplication?: boolean;
   title: string;
   /** In the shape data/autofillEngine.ts expects (adapted from data/formFieldDetector.ts). */
   fields: DetectedField[];
@@ -16,5 +22,5 @@ export type FillAssignment = { fieldId: string; value: string };
 
 export type FillOutcome = {
   fieldId: string;
-  status: 'filled' | 'has-value' | 'not-found' | 'page-changed';
+  status: 'filled' | 'has-value' | 'not-found' | 'page-changed' | 'not-editable' | 'failed';
 };

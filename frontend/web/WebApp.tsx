@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { platform } from '@platform';
+import { AuthControls } from '../components/AuthControls';
 import { BrandMark } from '../components/BrandMark';
 import { Button } from '../components/Button';
 import { StepProgress } from '../components/StepProgress';
@@ -13,6 +13,8 @@ import { RecommendationReviewScreen } from '../pages/RecommendationReviewScreen'
 import { ResumeContextScreen } from '../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../pages/SupportingContextScreen';
 import { backendMode } from '../services/config';
+import { ExpandedAutofillPanel } from '../features/autofill/ExpandedAutofillPanel';
+import { expandedAutofill } from '../features/autofill/expandedConfig';
 import { flowSteps, stepBlockedReason } from '../utils/flow';
 import { FlowProvider, useFlow } from '../utils/flowState';
 import { hasAcceptedPrivacy, subscribePrivacy } from '../utils/privacy';
@@ -41,27 +43,14 @@ const steps: Array<{ label: string; Screen: ComponentType }> = [
   { label: flowSteps[3], Screen: JobDescriptionScreen },
   { label: flowSteps[4], Screen: SupportingContextScreen },
   { label: flowSteps[5], Screen: RecommendationReviewScreen },
-  { label: flowSteps[6], Screen: ExtensionOnlyScreen },
+  { label: flowSteps[6], Screen: expandedAutofill ? ExpandedAutofillPanel : ExtensionOnlyScreen },
 ];
 
 const RESUMES_STEP = 1;
 const JOB_STEP = 3;
 const REVIEW_STEP = 5;
 
-export function AuthControls({ session }: { session: AuthSession }) {
-  if (session.status === 'signedIn') {
-    return (
-      <>
-        <span className="web-signed-in" title="Signed in with Amazon Cognito">Signed in{session.email ? ` as ${session.email}` : ''}</span>
-        <Button variant="secondary" onClick={() => void platform.auth.signOut()}>Sign out</Button>
-      </>
-    );
-  }
-  if (session.status === 'signedOut') {
-    return <Button variant="secondary" onClick={() => void platform.auth.signIn()}>Sign in</Button>;
-  }
-  return null;
-}
+export { AuthControls };
 
 type Section = { label: string; current: boolean; disabled?: boolean; title?: string; onClick: () => void };
 
@@ -175,18 +164,8 @@ function WebFlow({ authError }: { authError?: string }) {
     <div className={`web-shell${onLanding ? ' web-shell--hero' : ''}`}>
       <WebHeader session={session} sections={sections} onHome={() => go(0)} />
       {authError && <p className="panel-error web-banner" role="alert">{authError}</p>}
-      {onLanding ? (
-        <main className="web-hero-main">
-          {/* The profile gate still comes first: a new user sees Create profile here. */}
-          <div className="web-gate-on-hero">
-            <ProfileGate>
-              <WebLanding onStart={() => go(RESUMES_STEP)} onJobAnalysis={() => go(JOB_STEP)} />
-            </ProfileGate>
-          </div>
-        </main>
-      ) : (
-        <div className="web-body">
-          <nav className="web-steps" aria-label="Steps">
+        <div className={onLanding ? 'web-landing-layout' : 'web-body'}>
+          <nav className="web-steps" aria-label="Steps" hidden={onLanding}>
             <p className="web-steps__title">Your application</p>
             <ol>
               {steps.map((s, i) => (
@@ -205,12 +184,13 @@ function WebFlow({ authError }: { authError?: string }) {
               ))}
             </ol>
           </nav>
-          <main className="web-main">
-            <div className="web-card">
+          <main className={onLanding ? 'web-hero-main' : 'web-main'}>
+            {showPrivacy && <div className="web-card"><PrivacyScreen mode="manage" onClose={() => setShowPrivacy(false)} /></div>}
+            {/* Keep this gate mounted when Privacy opens, including on the hero,
+                so an unfinished profile survives viewing the notice. */}
+            <div className={onLanding ? 'web-gate-on-hero' : 'web-card'} hidden={showPrivacy}>
               <ProfileGate>
-                {showPrivacy ? (
-                  <PrivacyScreen mode="manage" onClose={() => setShowPrivacy(false)} />
-                ) : (
+                {step === 0 ? <WebLanding onStart={() => go(RESUMES_STEP)} onJobAnalysis={() => go(JOB_STEP)} /> : (
                   <>
                     <StepProgress current={step} total={steps.length} label={steps[step]?.label ?? ''} />
                     <Screen />
@@ -230,7 +210,6 @@ function WebFlow({ authError }: { authError?: string }) {
             </div>
           </main>
         </div>
-      )}
     </div>
   );
 }

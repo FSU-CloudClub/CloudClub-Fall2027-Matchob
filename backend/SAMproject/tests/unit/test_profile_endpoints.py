@@ -54,14 +54,14 @@ def aws_error(code="InternalServerError"):
     return ClientError({"Error": {"Code": code, "Message": "PRIVATE_AWS_DETAILS"}}, "Test")
 
 
-def test_get_returns_only_item_with_numeric_age(endpoint):
+def test_get_returns_only_item_with_numbers_as_json_numbers(endpoint):
     invoke, table, _ = endpoint
-    item = {"userId": "user-123", "age": Decimal("20"), "resumes": {}}
+    item = {"userId": "user-123", "resumes": {}, "structuredJsonResume": {"gpa": Decimal("3.5"), "years": Decimal("2")}}
     table.get_item.return_value = {"Item": item, "ResponseMetadata": {"RequestId": "internal"}}
     status, body = invoke("GET")
     assert status == 200
-    assert body == {**item, "age": 20}
-    assert type(body["age"]) is int
+    assert body == {**item, "structuredJsonResume": {"gpa": 3.5, "years": 2}}
+    assert type(body["structuredJsonResume"]["years"]) is int
     table.get_item.assert_called_once_with(Key={"userId": "user-123"})
 
 
@@ -75,7 +75,7 @@ def test_get_missing_profile(endpoint):
 def test_database_errors_return_generic_500(endpoint, method, operation):
     invoke, table, s3 = endpoint
     getattr(table, operation).side_effect = aws_error()
-    assert invoke(method, '{"age":21}') == (500, {"error": "Internal server error"})
+    assert invoke(method, '{"major":"Math"}') == (500, {"error": "Internal server error"})
     s3.delete_object.assert_not_called()
 
 
@@ -89,12 +89,12 @@ def test_authentication_precedes_database_access_and_body_validation(endpoint, m
 
 def test_put_partial_update_returns_full_profile_and_targets_caller(endpoint):
     invoke, table, _ = endpoint
-    updated = {"userId": "user-123", "firstname": "Sarah", "age": Decimal("21"), "resumes": {}}
+    updated = {"userId": "user-123", "firstname": "Sarah", "major": "Math", "resumes": {}}
     table.update_item.return_value = {"Attributes": updated}
-    assert invoke("PUT", '{"age":21}') == (200, updated)
+    assert invoke("PUT", '{"major":"Math"}') == (200, updated)
     table.update_item.assert_called_once_with(
-        Key={"userId": "user-123"}, UpdateExpression="SET #age = :age",
-        ExpressionAttributeNames={"#age": "age"}, ExpressionAttributeValues={":age": 21},
+        Key={"userId": "user-123"}, UpdateExpression="SET #major = :major",
+        ExpressionAttributeNames={"#major": "major"}, ExpressionAttributeValues={":major": "Math"},
         ConditionExpression="attribute_exists(userId)", ReturnValues="ALL_NEW",
     )
     table.get_item.assert_not_called()
@@ -111,8 +111,7 @@ def test_put_partial_update_returns_full_profile_and_targets_caller(endpoint):
     ('{"structuredJsonResume":{}}', "Unknown fields: structuredJsonResume"),
     ('{"firstname":" "}', "firstname must be a non-empty string"),
     ('{"email":"invalid"}', "email must be a valid email address"),
-    ('{"age":true}', "age must be a whole number from 13 to 120"),
-    ('{"age":121}', "age must be a whole number from 13 to 120"),
+    ('{"age":21}', "Unknown fields: age"),
     ('{"defaultResume":" "}', "Unknown fields: defaultResume"),
 ])
 def test_put_invalid_body_never_writes(endpoint, body, message):
@@ -132,7 +131,7 @@ def test_put_rejects_removed_default_resume(endpoint, value):
 def test_put_missing_profile_does_not_read_again(endpoint):
     invoke, table, _ = endpoint
     table.update_item.side_effect = aws_error("ConditionalCheckFailedException")
-    assert invoke("PUT", '{"age":21}') == (404, {"error": "Profile not found"})
+    assert invoke("PUT", '{"major":"Math"}') == (404, {"error": "Profile not found"})
     table.get_item.assert_not_called()
 
 

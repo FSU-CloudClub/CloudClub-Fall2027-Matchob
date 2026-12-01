@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState, type PropsWithChildren } from 'react';
+import { platform } from '@platform';
 import { Button } from '../../components/Button';
+import { backendMode } from '../../services/config';
 import { profileApi } from '../../services/profileApi';
+import { useAuthSession } from '../../utils/authSession';
+import { SignInScreen } from '../auth/SignInScreen';
 import { notifyProfileChanged, subscribeProfileChanged } from '../../utils/flowState';
 import { CreateProfileScreen } from './CreateProfileScreen';
 import './profile.css';
@@ -11,9 +15,31 @@ type GateState =
   | { status: 'error'; message: string }
   | { status: 'ready' };
 
+// With the deployed backend, everything needs sign-in, so this asks for it first.
 // New users have no profile, and every resume route returns 404 until one exists.
-// This gate checks GET /profile first and sends them to Create profile.
+// This gate then checks GET /profile and sends them to Create profile.
+const needsSignIn = backendMode === 'api' && platform.auth.enabled;
+
 export function ProfileGate({ children }: PropsWithChildren) {
+  const session = useAuthSession();
+  if (needsSignIn && session.status === 'checking') return <GateMessage title="Checking sign-in…" busy />;
+  if (needsSignIn && session.status === 'signedOut') return <SignInScreen />;
+  // Keyed on the account, so signing in as someone else checks their profile.
+  const account = session.status === 'signedIn' ? session.email ?? 'signed-in' : 'local';
+  return <ProfileCheck key={account}>{children}</ProfileCheck>;
+}
+
+function GateMessage({ title, busy = false }: { title: string; busy?: boolean }) {
+  return (
+    <section className="screen profile-gate" aria-labelledby="profile-gate-title" aria-busy={busy}>
+      <p className="eyebrow">Your profile</p>
+      <h2 id="profile-gate-title">{title}</h2>
+      {busy && <span className="profile-spinner" role="status" aria-label="Loading" />}
+    </section>
+  );
+}
+
+function ProfileCheck({ children }: PropsWithChildren) {
   const [state, setState] = useState<GateState>({ status: 'loading' });
 
   const check = useCallback(async () => {

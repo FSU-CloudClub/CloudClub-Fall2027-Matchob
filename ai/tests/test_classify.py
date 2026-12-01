@@ -485,7 +485,7 @@ if __name__ == "__main__":
 
 
 class TestClassifyLive(unittest.TestCase):
-    """The live /suggestions shape has no original_bullet, so the whole resume is the source."""
+    """Unknown source/meaning must not become Supported through word overlap."""
 
     RESUME = ("EXPERIENCE\n"
               "- Wrote Python scripts to clean survey data, cutting manual work by 5 hours a week.\n"
@@ -495,7 +495,36 @@ class TestClassifyLive(unittest.TestCase):
     def test_a_helped_on_another_bullet_does_not_flag_this_one(self):
         suggestion = "Cut 5 hours of manual work a week by writing Python scripts to clean survey data."
         self.assertEqual(classify(suggestion, self.RESUME)["status"], "needs_confirmation")
-        self.assertEqual(classify_live(suggestion, self.RESUME), {"status": "supported", "reasons": []})
+        result = classify_live(suggestion, self.RESUME)
+        self.assertEqual(result["status"], "needs_confirmation")
+        self.assertFalse(any("says you helped" in reason for reason in result["reasons"]))
+
+    def test_unchanged_whole_line_stays_supported(self):
+        suggestion = "Wrote Python scripts to clean survey data, cutting manual work by 5 hours a week."
+        self.assertEqual(classify_live(suggestion, self.RESUME)["status"], "supported")
+
+    def test_whitespace_and_list_marker_are_not_new_claims(self):
+        self.assertEqual(classify_live("Built a React interface.", "  - Built a   React interface.  ")["status"], "supported")
+
+    def test_added_claims_and_changed_relationships_never_receive_supported(self):
+        cases = [
+            ("- Built a React form for club events.\n- Reduced database query time by 30% using SQL.",
+             "Built a React form for club events, reducing query time by 30%."),
+            ("- Reduced costs by 20%.\n- Reviewed sales reports.", "Increased sales by 20%."),
+            ("- Grew the newsletter from 600 to 900 subscribers in one semester.",
+             "Grew the newsletter from 600 to 900 subscribers in one semester by writing and distributing communications."),
+            ("- Scheduled weekly tournaments in the student union.",
+             "Promoted and scheduled weekly tournaments in the student union, coordinating event communications."),
+            ("- Alice trained Bob.", "Bob trained Alice."),
+            ("- Did not manage the team.", "Did manage the team."),
+            ("- Helped migrate reports.\n- Wrote documentation.", "Helped migrate reports. Wrote documentation."),
+        ]
+        for resume, suggestion in cases:
+            with self.subTest(suggestion=suggestion):
+                self.assertNotEqual(classify_live(suggestion, resume)["status"], "supported")
+
+    def test_a_fragment_cannot_drop_a_qualifier(self):
+        self.assertNotEqual(classify_live("Built a React interface.", "Helped a teammate. Built a React interface.")["status"], "supported")
 
     def test_dropping_helped_from_the_rewritten_line_still_needs_confirmation(self):
         result = classify_live("Migrated weekly reports from Excel to SQL.", self.RESUME)

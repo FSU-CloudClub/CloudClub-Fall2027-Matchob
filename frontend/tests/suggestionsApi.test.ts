@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FALLBACK_SCENARIO, createMockSuggestionsApi, createRealSuggestionsApi, loadFixture } from '../services/suggestionsApi';
+import { FALLBACK_SCENARIO, createMockSuggestionsApi, createRealSuggestionsApi, loadFixture, selectedMockScenario } from '../services/suggestionsApi';
 
 const request = { resumeText: 'Alex Rivera', jobDescription: { title: 'Intern', text: 'Python' } };
 const BASE = 'https://api.example.test/dev';
@@ -9,6 +9,15 @@ function jsonResponse(status: number, body: unknown) {
 }
 
 describe('mock mode', () => {
+  it.each(['error', 'full_analysis', 'unsupported'])('ignores stored %s when test controls are hidden', (scenario) => {
+    expect(selectedMockScenario(scenario, false)).toBeUndefined();
+  });
+
+  it('allows known QA choices only when test controls are explicitly enabled', () => {
+    expect(selectedMockScenario('error', true)).toBe('error');
+    expect(selectedMockScenario('full_analysis', true)).toBe('full_analysis');
+    expect(selectedMockScenario('unknown', true)).toBeUndefined();
+  });
   it('defaults to the new-shape fixture, marked as sample data', async () => {
     const result = await createMockSuggestionsApi({ delayMs: 0 }).getSuggestions(null);
     expect(result.origin).toBe('sample');
@@ -38,6 +47,20 @@ describe('mock mode', () => {
 });
 
 describe('real mode', () => {
+  it('forwards the Cognito ID token through a localhost proxy instead of a local test identity', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { suggestions: [] }));
+    const result = await createRealSuggestionsApi({ baseUrl: 'http://localhost:5175/live-suggestions', getIdToken: async () => 'synthetic-id-token', fetchImpl }).getSuggestions(request);
+    expect(result.origin).toBe('live');
+    expect((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'synthetic-id-token' });
+  });
+
+  it('does not send an unauthenticated request when the signed-in session expires', async () => {
+    const fetchImpl = vi.fn();
+    const result = await createRealSuggestionsApi({ baseUrl: BASE, getIdToken: async () => null, fetchImpl }).getSuggestions(request);
+    expect(result.origin).toBe('fallback');
+    expect(result.fallbackReason).toMatch(/sign in again/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it('returns a live, unlabeled result and sends the request body', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, { suggestions: [{ id: '1', suggestion: 'S', reason: 'R' }] }));
     const result = await createRealSuggestionsApi({ baseUrl: BASE, fetchImpl }).getSuggestions(request);

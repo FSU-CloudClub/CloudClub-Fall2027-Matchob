@@ -76,7 +76,7 @@ def lambda_handler(event: dict, context: LambdaContext) -> dict:
 | `(dict, 404)` | That status code with a JSON body |
 | Errors | Always `{"error": "<message>"}`, matching [api-contracts.md](api-contracts.md) |
 
-DynamoDB returns numbers as `Decimal`, which Powertools serializes as **strings** (`"age": "21"`) by default. Create the resolver with `APIGatewayRestResolver(serializer=to_json)` (from `matchob_common.http`) and they're sent as JSON numbers instead.
+DynamoDB returns numbers as `Decimal`, which Powertools serializes as **strings** (`"gpa": "3.5"`) by default. Create the resolver with `APIGatewayRestResolver(serializer=to_json)` (from `matchob_common.http`) and they're sent as JSON numbers instead.
 
 ## What's happening
 

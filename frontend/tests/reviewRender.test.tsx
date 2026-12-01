@@ -49,7 +49,7 @@ describe('review card with no label', () => {
     const html = card(first!);
     expect(html).toContain('Check before accepting');
     expect(html).toContain('Suggestion 1');
-    expect(html).toContain('Cut 5 hours of manual work');
+    expect(html).toContain('Wrote Python scripts to clean survey data');
     expect(html).toContain('The posting asks for experience writing Python scripts');
     expect(html).toContain('type="checkbox"');
     expect(acceptButton(html)).toContain('disabled');

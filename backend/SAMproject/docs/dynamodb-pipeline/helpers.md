@@ -14,7 +14,6 @@ The spec passed to `validate_fields`: `{field: (default, validator)}`. It's the 
 | `lastname` | `REQUIRED` | `non_empty_str` |
 | `email` | `REQUIRED` | `email` |
 | `phoneNumber` | `REQUIRED` | `non_empty_str` |
-| `age` | `REQUIRED` | `int_between(13, 120)` |
 | `year` | `REQUIRED` | `one_of("freshman", "sophomore", "junior", "senior", "graduate")` |
 | `major` | `REQUIRED` | `non_empty_str` |
 | `websites` | `[]` | `url_list` |

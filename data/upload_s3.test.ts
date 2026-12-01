@@ -1,139 +1,45 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { uploadResume } from "../frontend/services/uploadResume.js";
-const PDF_TYPE = "application/pdf";
-const DOCX_TYPE =
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { uploadResume } from '../frontend/services/uploadResume';
 
-describe("uploadResume()", () => {
-    beforeEach(() => {
-        vi.useFakeTimers();
-    });
-    afterEach(() => {
-        vi.useRealTimers();
-    });
-    it("successfully uploads a PDF resume", async () => {
-        const file = new File(
-            ["PDF content"],
-            "resume.pdf",
-            { type: PDF_TYPE }
-        );
+// Exercise orchestration at the service boundary; never send a test file to an API.
+const api = vi.hoisted(() => ({ getUploadUrl: vi.fn(), putFile: vi.fn(), deleteResume: vi.fn() }));
+vi.mock('../frontend/services/resumeApi', () => ({ resumeApi: api }));
 
-        const promise = uploadResume(file, PDF_TYPE);
+const PDF = 'application/pdf';
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-        await vi.advanceTimersByTimeAsync(1500);
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.getUploadUrl.mockResolvedValue({ resumeId: 'test-resume', uploadUrl: 'https://synthetic.test/upload' });
+  api.putFile.mockResolvedValue(undefined);
+  api.deleteResume.mockResolvedValue(undefined);
+});
 
-        const result = await promise;
+describe('uploadResume service orchestration', () => {
+  it.each([['resume.pdf', PDF], ['resume.docx', DOCX]])('uploads %s using the canonical validated type', async (name, type) => {
+    const file = new File(['synthetic content'], name, { type: '' });
+    expect(await uploadResume(file, type)).toEqual({ resumeId: 'test-resume', contentType: type });
+    expect(api.getUploadUrl).toHaveBeenCalledWith(name, type);
+    expect(api.putFile).toHaveBeenCalledWith('https://synthetic.test/upload', file, type);
+    expect(api.deleteResume).not.toHaveBeenCalled();
+  });
 
-        expect(result.contentType).toBe(PDF_TYPE);
-        expect(result.key).toMatch(/^mock\/resumes\/.+\.pdf$/);
-    });
+  it('removes incomplete metadata if the S3 PUT fails', async () => {
+    api.putFile.mockRejectedValue(new Error('synthetic network failure'));
+    await expect(uploadResume(new File(['pdf'], 'resume.pdf'), PDF)).rejects.toThrow('File upload failed.');
+    expect(api.deleteResume).toHaveBeenCalledWith('test-resume');
+  });
 
-    it("successfully uploads a DOCX resume", async () => {
-        const file = new File(
-            ["DOCX content"],
-            "resume.docx",
-            { type: DOCX_TYPE }
-        );
+  it('explains when both upload and metadata cleanup fail', async () => {
+    api.putFile.mockRejectedValue(new Error('synthetic failure'));
+    api.deleteResume.mockRejectedValue(new Error('synthetic failure'));
+    await expect(uploadResume(new File(['pdf'], 'resume.pdf'), PDF)).rejects.toThrow('Upload failed and cleanup failed.');
+  });
 
-        const promise = uploadResume(file, DOCX_TYPE);
-
-        await vi.advanceTimersByTimeAsync(1500);
-
-        const result = await promise;
-
-        expect(result.contentType).toBe(DOCX_TYPE);
-        expect(result.key).toMatch(/^mock\/resumes\/.+\.docx$/);
-    });
-
-    it("throws an error when the upload fails", async () => {
-        const file = new File(
-            ["PDF content"],
-            "fail-resume.pdf",
-            { type: PDF_TYPE }
-        );
-
-        const promise = uploadResume(file, PDF_TYPE);
-
-        const assertion = expect(promise)
-            .rejects.toThrow("Mock upload failure");
-
-        await vi.advanceTimersByTimeAsync(1500);
-
-        await assertion;
-    });
-
-    it("handles failure filenames regardless of capitalization", async () => {
-        const file = new File(
-            ["PDF content"],
-            "FAIL-resume.pdf",
-            { type: PDF_TYPE }
-        );
-
-        const promise = uploadResume(file, PDF_TYPE);
-
-        const assertion = expect(promise)
-            .rejects.toThrow("Mock upload failure");
-
-        await vi.advanceTimersByTimeAsync(1500);
-
-        await assertion;
-    });
-
-    it("generates unique keys for separate uploads", async () => {
-        const file = new File(
-            ["PDF content"],
-            "resume.pdf",
-            { type: PDF_TYPE }
-        );
-
-        const firstUpload = uploadResume(file, PDF_TYPE);
-        const secondUpload = uploadResume(file, PDF_TYPE);
-
-        await vi.advanceTimersByTimeAsync(1500);
-
-        const result1 = await firstUpload;
-        const result2 = await secondUpload;
-
-        expect(result1.key).not.toBe(result2.key);
-    });
-
-    it("uses the canonical content type from validation", async () => {
-        const file = new File(
-            ["PDF content"],
-            "resume.pdf",
-            { type: "" }
-        );
-
-        const promise = uploadResume(file, PDF_TYPE);
-
-        await vi.advanceTimersByTimeAsync(1500);
-
-        const result = await promise;
-
-        expect(result.contentType).toBe(PDF_TYPE);
-        expect(result.key).toMatch(/\.pdf$/);
-    });
-
-    it("successfully uploads a real PDF fixture", async () => {
-        const { readFileSync } = await import("node:fs");
-        const { join } = await import("node:path");
-
-        const buffer = readFileSync(
-                new URL("./fixtures/alex.pdf", import.meta.url)
-        );
-        const file = new File(
-            [new Uint8Array(buffer)],
-            "alex.pdf",
-            { type: PDF_TYPE }
-        );
-
-        const promise = uploadResume(file, PDF_TYPE);
-
-        await vi.advanceTimersByTimeAsync(1500);
-
-        const result = await promise;
-
-        expect(result.contentType).toBe(PDF_TYPE);
-        expect(result.key).toMatch(/^mock\/resumes\/.+\.pdf$/);
-    });
+  it('does not upload or delete an object when signing fails', async () => {
+    api.getUploadUrl.mockRejectedValue(new Error('signing failed'));
+    await expect(uploadResume(new File(['pdf'], 'resume.pdf'), PDF)).rejects.toThrow('signing failed');
+    expect(api.putFile).not.toHaveBeenCalled();
+    expect(api.deleteResume).not.toHaveBeenCalled();
+  });
 });

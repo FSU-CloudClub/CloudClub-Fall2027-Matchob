@@ -1,0 +1,2 @@
+# Keep generated fictional resume PDFs byte-for-byte intact on Windows.
+/qa/expanded-fixtures/*.pdf binary

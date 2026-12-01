@@ -21,7 +21,6 @@ def valid_profile():
         "lastname": "Lee",
         "email": "sarah@fsu.edu",
         "phoneNumber": "+18505551234",
-        "age": 20,
         "year": "junior",
         "major": "CS",
     }
@@ -145,12 +144,18 @@ def test_fields_must_be_nonempty_strings(endpoint, valid_profile, field, value):
     table.put_item.assert_not_called()
 
 
-@pytest.mark.parametrize("field", ["firstname", "lastname", "email", "phoneNumber", "age", "year", "major"])
+@pytest.mark.parametrize("field", ["firstname", "lastname", "email", "phoneNumber", "year", "major"])
 def test_required_fields(endpoint, valid_profile, field):
     invoke, table = endpoint
     payload = valid_profile.copy()
     del payload[field]
     assert invoke(json.dumps(payload)) == (400, {"error": f"{field} is required"})
+    table.put_item.assert_not_called()
+
+
+def test_rejects_removed_age_field(endpoint, valid_profile):
+    invoke, table = endpoint
+    assert invoke(json.dumps({**valid_profile, "age": 20})) == (400, {"error": "Unknown fields: age"})
     table.put_item.assert_not_called()
 
 
@@ -172,15 +177,9 @@ def test_dynamodb_errors(endpoint, valid_profile, code, status, message):
 
 @pytest.mark.parametrize("field,value,message", [
     ("email", "invalid", "email must be a valid email address"),
-    ("age", 12, "age must be a whole number from 13 to 120"),
-    ("age", 121, "age must be a whole number from 13 to 120"),
-    ("age", True, "age must be a whole number from 13 to 120"),
-    ("age", 20.5, "age must be a whole number from 13 to 120"),
-    ("age", "20", "age must be a whole number from 13 to 120"),
     ("year", "invalid", "year must be one of: freshman, sophomore, junior, senior, graduate"),
     ("websites", "https://example.com", "websites must be a list of URLs"),
     ("websites", ["invalid"], "websites must be a list of URLs starting with http:// or https://"),
-    ("age", None, "age must be a whole number from 13 to 120"),
     ("year", None, "year must be one of: freshman, sophomore, junior, senior, graduate"),
     ("year", "Junior", "year must be one of: freshman, sophomore, junior, senior, graduate"),
     ("websites", None, "websites must be a list of URLs"),
@@ -193,13 +192,11 @@ def test_invalid_profile_values(endpoint, valid_profile, field, value, message):
     table.put_item.assert_not_called()
 
 
-@pytest.mark.parametrize("age", [13, 120])
 @pytest.mark.parametrize("year", ["freshman", "sophomore", "junior", "senior", "graduate"])
-def test_accepts_age_boundaries_years_and_websites(endpoint, valid_profile, age, year):
+def test_accepts_years_and_websites(endpoint, valid_profile, year):
     invoke, table = endpoint
     payload = {
         **valid_profile,
-        "age": age,
         "year": year,
         "websites": ["  https://example.com  ", "http://example.org"],
     }
@@ -208,7 +205,6 @@ def test_accepts_age_boundaries_years_and_websites(endpoint, valid_profile, age,
     expected = {
         "userId": "user-123",
         **valid_profile,
-        "age": age,
         "year": year,
         "websites": ["https://example.com", "http://example.org"],
         "resumes": {},

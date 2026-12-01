@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { platform } from '@platform';
 import { decisionBreakdown, readReviewSnapshot, type DecisionBreakdown } from '../features/suggestions/reviewSnapshot';
 import { resumeApi } from '../services/resumeApi';
-import { isMockScenario, suggestionsApi } from '../services/suggestionsApi';
+import { selectedMockScenario, suggestionsApi } from '../services/suggestionsApi';
 import type { ReviewOrigin } from '../types/review';
 import { buildSuggestionsRequest, useFlow } from '../utils/flowState';
 
@@ -25,7 +25,7 @@ export function useLocalStats() {
     () => buildSuggestionsRequest({ jobDescription: flow.jobDescription, supportingContext: flow.supportingContext, resume: flow.resume }),
     [flow.jobDescription, flow.supportingContext, flow.resume],
   );
-  const scenario = isMockScenario(flow.mockScenario) ? flow.mockScenario : undefined;
+  const scenario = selectedMockScenario(flow.mockScenario, import.meta.env.WXT_SHOW_TEST_CONTROLS === 'true');
 
   useEffect(() => {
     let active = true;

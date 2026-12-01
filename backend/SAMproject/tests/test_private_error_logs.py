@@ -109,8 +109,8 @@ def test_profile_read_failure_returns_500_without_private_details(monkeypatch, e
 @pytest.mark.parametrize("method,operation,body", [
     ("GET", "get_item", {}),
     ("POST", "put_item", {"firstname": "Local", "lastname": "Test", "email": "local@example.com",
-                          "phoneNumber": "5550100", "age": 20, "year": "junior", "major": "CS"}),
-    ("PUT", "update_item", {"age": 21}),
+                          "phoneNumber": "5550100", "year": "junior", "major": "CS"}),
+    ("PUT", "update_item", {"major": "Math"}),
     ("DELETE", "delete_item", {}),
 ])
 def test_profile_transport_failures_return_safe_500(monkeypatch, method, operation, body):

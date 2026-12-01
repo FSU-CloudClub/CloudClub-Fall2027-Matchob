@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { LABELED_SCENARIOS, UNLABELED_SCENARIOS, isMockScenario, suggestionsApi, type MockScenario } from '../../services/suggestionsApi';
+import { LABELED_SCENARIOS, UNLABELED_SCENARIOS, selectedMockScenario, suggestionsApi, type MockScenario } from '../../services/suggestionsApi';
 import type { SuggestionsRequest } from '../../types/analysis';
 import { fromStored, toStored, type SuggestionsResult } from '../../types/review';
 import { useFlow } from '../../utils/flowState';
@@ -34,6 +34,8 @@ const SCENARIO_LABELS: Record<MockScenario, string> = {
   error: 'Error',
 };
 
+const SHOW_TEST_CONTROLS = import.meta.env.WXT_SHOW_TEST_CONTROLS === 'true';
+
 type RecommendationReviewProps = {
   /** Built from the resume, job description and supporting context. Null until those screens exist. */
   request: SuggestionsRequest | null;
@@ -45,7 +47,7 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
   const isMock = suggestionsApi.mode === 'mock';
   const flow = useFlow();
   // Shared with the other surface so both show the same sample.
-  const scenario = isMockScenario(flow.mockScenario) ? flow.mockScenario : undefined;
+  const scenario = selectedMockScenario(flow.mockScenario, SHOW_TEST_CONTROLS);
   const [load, setLoad] = useState<LoadState>({ status: 'idle' });
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   // Session-store key for this analysis's decisions; null until they've been restored.
@@ -142,7 +144,7 @@ export function RecommendationReview({ request, idleMessage = 'Add a job descrip
       <p className="eyebrow">{isSample ? 'Sample data' : 'Suggestions'}</p>
       <h2 id="rec-review-title">Recommendation review</h2>
 
-      {isMock && (
+      {isMock && SHOW_TEST_CONTROLS && (
         <div className="rec-scenario">
           <label htmlFor="rec-scenario">Sample</label>
           <select id="rec-scenario" value={scenario ?? ''} onChange={(event) => flow.setMockScenario(event.target.value || undefined)}>

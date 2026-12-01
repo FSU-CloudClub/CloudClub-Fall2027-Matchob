@@ -60,10 +60,10 @@ export function scanFormFields(): DetectedField[] {
 }
 
 // Helper Functions
-function isRelevantField(field: FieldType): boolean {
+export function isRelevantField(field: FieldType): boolean {
     // Filter out fields that are not relevant for data collection
     const irrelevantTypes = ["hidden", "submit", "reset", "button", "image"];
-    if (isHidden(field) || field.matches(":disabled") || isSensitiveField(field)) {
+    if (isHidden(field) || field.matches(":disabled") || field.closest('[aria-disabled="true"]') || isSensitiveField(field)) {
         return false;
     }
     if (field instanceof HTMLInputElement && irrelevantTypes.includes(field.type)) {
@@ -94,7 +94,7 @@ function isHidden(field: FieldType): boolean {
         // CSS-based visibility checks
         const style = window.getComputedStyle(element);
 
-        if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") {
+        if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse" || style.opacity === "0") {
             return true;
         }
         element = element.parentElement;

@@ -249,14 +249,28 @@ def closest_line(suggestion: str, resume: str) -> str:
 
 
 def classify_live(suggestion: str, resume: str, evidence: str = "") -> dict:
-    """Label one item of the live POST /suggestions reply ({id, suggestion, reason}), which does
-    not say which bullet it rewrites. Facts (numbers, tools, titles, time units, results) are
-    checked against the whole resume. The "helped" check uses only closest_line(): on the whole
-    resume, one "Helped" anywhere would flag every suggestion.
-    ponytail: a fact from another bullet can still back this one; check_recommendation's
-    narrowed source avoids that once the prompt returns original_bullet.
+    """Fail closed on live rewrites that do not identify a verified original bullet.
+
+    Existing rules still reject known invented claims. Their word/quantity overlap is not
+    proof of meaning: a fact elsewhere in the resume must not make a rewrite Supported.
+    Until live replies carry a verifiable source bullet, only an unchanged complete line
+    can receive Supported; all other otherwise-passing rewrites require confirmation.
+    Whitespace and the leading list marker are presentation differences, not a rewrite.
     """
-    return classify(suggestion, resume, evidence, rewrites=closest_line(suggestion, resume))
+    result = classify(suggestion, resume, evidence, rewrites=closest_line(suggestion, resume))
+    if result["status"] != "supported":
+        return result
+
+    def literal_line(text: str) -> str:
+        # Do not use stemming, synonyms, case folding or punctuation removal as evidence.
+        return " ".join(re.sub(r"^\s*[-*•–▪]\s+", "", text).split())
+
+    wanted = literal_line(suggestion)
+    if wanted and any(wanted == literal_line(line) for line in resume.splitlines()):
+        return result
+    return {"status": "needs_confirmation", "reasons": [
+        "This rewrite needs confirmation against its original resume bullet"
+    ]}
 
 
 # ponytail: whole lines stand in for whole bullets, so a bullet wrapped onto an earlier line loses

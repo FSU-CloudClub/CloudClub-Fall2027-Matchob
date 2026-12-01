@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { profileApi, validateProfileInput, YEARS, type ProfileInput, type Year } from '../../services/profileApi';
 
-type Draft = { firstname: string; lastname: string; email: string; phoneNumber: string; age: string; year: string; major: string; websites: string };
+type Draft = { firstname: string; lastname: string; email: string; phoneNumber: string; year: string; major: string; websites: string };
 
-const EMPTY: Draft = { firstname: '', lastname: '', email: '', phoneNumber: '', age: '', year: '', major: '', websites: '' };
+const EMPTY: Draft = { firstname: '', lastname: '', email: '', phoneNumber: '', year: '', major: '', websites: '' };
 
 function toInput(draft: Draft): ProfileInput {
   const websites = draft.websites.split('\n').map((u) => u.trim()).filter(Boolean);
@@ -13,8 +13,6 @@ function toInput(draft: Draft): ProfileInput {
     lastname: draft.lastname.trim(),
     email: draft.email.trim(),
     phoneNumber: draft.phoneNumber.trim(),
-    // Never a made-up default: an empty or invalid age fails validation instead.
-    age: draft.age.trim() === '' ? Number.NaN : Number(draft.age),
     year: draft.year as Year,
     major: draft.major.trim(),
     ...(websites.length ? { websites } : {}),
@@ -79,10 +77,8 @@ export function CreateProfileScreen({ onCreated }: { onCreated: () => void }) {
             </select>
             {error('year')}
           </label>
-          <label>Age<input type="number" inputMode="numeric" min={13} max={120} {...field('age')} />{error('age')}</label>
+          <label>Major<input {...field('major')} />{error('major')}</label>
         </div>
-        <p className="profile-note">Age is required for your Matchob profile. Matchob doesn’t use it for suggestions or autofill.</p>
-        <label>Major<input {...field('major')} />{error('major')}</label>
         <label>Websites <em>optional, one per line</em>
           <textarea rows={2} placeholder="https://github.com/you" {...field('websites')} />
           {error('websites')}

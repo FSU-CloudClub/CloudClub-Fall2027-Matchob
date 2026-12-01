@@ -23,6 +23,8 @@ const OUTCOME_TEXT: Record<FillOutcome['status'], string> = {
   'has-value': 'Skipped: already had a value',
   'not-found': 'Skipped: field disappeared',
   'page-changed': 'Skipped: the page changed. Scan again',
+  'not-editable': 'Skipped: control cannot be filled',
+  failed: 'Not filled: check the field yourself',
 };
 
 type ScanState =
@@ -87,8 +89,10 @@ export function AutofillPanel() {
   async function fill() {
     setFilling(true);
     setFillError('');
+    setOutcomes(null);
     try {
-      setOutcomes(await fillActivePage(toFill.map((m) => ({ fieldId: m.fieldId, value: m.value as string }))));
+      if (scanState.status !== 'ready') return;
+      setOutcomes(await fillActivePage(toFill.map((m) => ({ fieldId: m.fieldId, value: m.value as string })), scanState.scan));
     } catch (error) {
       setFillError(error instanceof Error ? error.message : 'Autofill failed.');
     } finally {
