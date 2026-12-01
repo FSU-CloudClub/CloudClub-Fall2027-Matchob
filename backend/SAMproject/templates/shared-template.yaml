@@ -31,11 +31,9 @@ Resources:
       # The extension's chrome.identity redirect. Its ID is fixed by the manifest key in
       # frontend/wxt.config.ts; change both together. localhost:5175 is `npm run dev:web`.
       CallbackURLs:
-        - http://localhost:3000/auth/callback
         - https://dgdmadlibgpinhfhppjdfgjgjpbiodpc.chromiumapp.org/
         - http://localhost:5175/
       LogoutURLs:
-        - http://localhost:3000/
         - https://dgdmadlibgpinhfhppjdfgjgjpbiodpc.chromiumapp.org/
         - http://localhost:5175/
       SupportedIdentityProviders:
