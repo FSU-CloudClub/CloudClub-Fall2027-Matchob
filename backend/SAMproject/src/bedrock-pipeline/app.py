@@ -10,6 +10,7 @@ from bedrock_helpers import (
     ERROR_STATUS,
     SUGGESTION_FIELDS,
     call_bedrock,
+    label_suggestions,
     parse_reply,
     prompt_variables,
     was_blocked,
@@ -29,7 +30,7 @@ def handle_unexpected_error(error):
 
 @app.post("/suggestions")
 def create_suggestions():
-    """Validate the caller's inputs and return the console prompt's JSON reply."""
+    """Validate the inputs, call the console prompt, and label each suggestion with the guardrail."""
     user_id = get_user_id(app.current_event.raw_event)
     if user_id is None:
         return {"error": "Unauthorized"}, 401
@@ -75,7 +76,11 @@ def create_suggestions():
         logger.error("invalid model reply", extra=log_context)
         return {"error": "AI returned an invalid response"}, 502
 
-    logger.info("suggestions created", extra=log_context)
+    # Deterministic guardrail: every suggestion gets a label from rules, not from the model.
+    counts, errors = label_suggestions(reply, fields["resumeText"], fields.get("supportingContext") or "")
+    if errors:
+        logger.error("guardrail check failed", extra={**log_context, "error_types": errors})
+    logger.info("suggestions created", extra={**log_context, "labels": counts})
     return reply
 
 

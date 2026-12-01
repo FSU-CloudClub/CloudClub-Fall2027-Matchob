@@ -11,9 +11,10 @@ import { RecommendationReviewScreen } from '../pages/RecommendationReviewScreen'
 import { ResumeContextScreen } from '../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../pages/SupportingContextScreen';
 import { backendMode } from '../services/config';
-import { flowSteps } from '../utils/flow';
+import { flowSteps, stepBlockedReason } from '../utils/flow';
 import { FlowProvider, useFlow } from '../utils/flowState';
 import { hasAcceptedPrivacy, subscribePrivacy } from '../utils/privacy';
+import { useAuthSession, type AuthSession } from '../utils/authSession';
 
 function ExtensionOnlyScreen() {
   return (
@@ -39,7 +40,22 @@ const steps: Array<{ label: string; Screen: ComponentType }> = [
   { label: flowSteps[6], Screen: ExtensionOnlyScreen },
 ];
 
-function WebHeader({ onPrivacy }: { onPrivacy?: () => void }) {
+export function AuthControls({ session }: { session: AuthSession }) {
+  if (session.status === 'signedIn') {
+    return (
+      <>
+        <span className="web-signed-in" title="Signed in with Amazon Cognito">Signed in{session.email ? ` as ${session.email}` : ''}</span>
+        <Button variant="secondary" onClick={() => void platform.auth.signOut()}>Sign out</Button>
+      </>
+    );
+  }
+  if (session.status === 'signedOut') {
+    return <Button variant="secondary" onClick={() => void platform.auth.signIn()}>Sign in</Button>;
+  }
+  return null;
+}
+
+function WebHeader({ onPrivacy, session }: { onPrivacy?: () => void; session: AuthSession }) {
   return (
     <header className="web-header">
       <span className="brand-mark" aria-hidden="true">M</span>
@@ -47,7 +63,7 @@ function WebHeader({ onPrivacy }: { onPrivacy?: () => void }) {
       {backendMode === 'mock' && <span className="web-demo-tag" title="No server is used; data stays in this browser.">Demo mode</span>}
       <nav className="web-header__actions">
         {onPrivacy && <button type="button" className="privacy-link" onClick={onPrivacy}>Privacy &amp; your data</button>}
-        {platform.auth.enabled && <Button variant="secondary" onClick={() => void platform.auth.signIn()}>Sign in</Button>}
+        <AuthControls session={session} />
         <ThemeToggle defaultTheme="light" />
       </nav>
     </header>
@@ -63,10 +79,15 @@ export function WebApp({ authError }: { authError?: string }) {
 }
 
 function WebFlow({ authError }: { authError?: string }) {
-  const { step, setStep } = useFlow();
+  const flow = useFlow();
+  const { step, setStep } = flow;
   const [accepted, setAccepted] = useState(hasAcceptedPrivacy);
+  const blocked = stepBlockedReason(step, flow);
+  // The step list can't jump past a step whose rule isn't met (today: the job title).
+  const firstBlocked = steps.findIndex((_, i) => stepBlockedReason(i, flow) !== null);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const Screen = steps[step]?.Screen ?? LandingScreen;
+  const session = useAuthSession();
 
   // Another tab accepted the notice or deleted the data.
   useEffect(() => subscribePrivacy(setAccepted), []);
@@ -75,7 +96,7 @@ function WebFlow({ authError }: { authError?: string }) {
     const justDeleted = new URLSearchParams(window.location.search).has('deleted');
     return (
       <div className="web-shell">
-        <WebHeader />
+        <WebHeader session={session} />
         <main className="web-main"><PrivacyScreen mode="consent" justDeleted={justDeleted} onAccept={() => setAccepted(true)} /></main>
       </div>
     );
@@ -83,14 +104,20 @@ function WebFlow({ authError }: { authError?: string }) {
 
   return (
       <div className="web-shell">
-        <WebHeader onPrivacy={() => setShowPrivacy(true)} />
+        <WebHeader onPrivacy={() => setShowPrivacy(true)} session={session} />
         {authError && <p className="panel-error web-banner" role="alert">{authError}</p>}
         <div className="web-body">
           <nav className="web-steps" aria-label="Steps">
             <ol>
               {steps.map((s, i) => (
                 <li key={s.label}>
-                  <button type="button" aria-current={!showPrivacy && i === step ? 'step' : undefined} onClick={() => { setShowPrivacy(false); setStep(i); }}>
+                  <button
+                    type="button"
+                    aria-current={!showPrivacy && i === step ? 'step' : undefined}
+                    disabled={firstBlocked !== -1 && i > firstBlocked}
+                    title={firstBlocked !== -1 && i > firstBlocked ? stepBlockedReason(firstBlocked, flow) ?? undefined : undefined}
+                    onClick={() => { setShowPrivacy(false); setStep(i); }}
+                  >
                     {s.label}
                   </button>
                 </li>
@@ -106,8 +133,13 @@ function WebFlow({ authError }: { authError?: string }) {
                   <Screen />
                   <div className="navigation">
                     {step > 0 ? <Button variant="secondary" onClick={() => setStep(step - 1)}>Back</Button> : <span />}
-                    {step < steps.length - 1 && <Button onClick={() => setStep(step + 1)}>{step === 0 ? 'Get Started' : 'Next'}</Button>}
+                    {step < steps.length - 1 && (
+                      <Button disabled={blocked !== null} aria-describedby={blocked ? 'nav-blocked' : undefined} onClick={() => setStep(step + 1)}>
+                        {step === 0 ? 'Get Started' : 'Next'}
+                      </Button>
+                    )}
                   </div>
+                  {blocked && <p id="nav-blocked" className="panel-error">{blocked}</p>}
                   <p className="step-label">{steps[step]?.label} · {step + 1} of {steps.length}</p>
                 </>
               )}

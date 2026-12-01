@@ -1,7 +1,8 @@
-// Types for the AI analysis contract.
-// Source of truth: ai/contracts/analysis.schema.json, recommendation.schema.json,
-// requirement.schema.json (owned by the AI team: Noah, Duy). If those change,
-// update this file and parseAnalysis() in the same PR.
+// Types for the LABELED sample format (ai/fixtures/mock_responses/*.json, owned by the
+// AI team). This is NOT what POST /suggestions returns. Real replies carry only a guardrail
+// label per suggestion, with no requirements or evidence; see ./suggestions.ts.
+// ai/contracts/analysis.schema.json is not connected to the API.
+// The app uses this format only to show labeled sample data in mock mode.
 
 export type RequirementCategory = 'skill' | 'tool' | 'experience' | 'responsibility';
 export type RequirementPriority = 'must' | 'nice';

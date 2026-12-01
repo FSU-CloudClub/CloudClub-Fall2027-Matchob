@@ -42,7 +42,8 @@ def test_success(endpoint):
         "supporting_context": {"text": ""},
     })
     endpoint.logger.info.assert_called_once_with(
-        "suggestions created", extra={"user_id": "user-123", "stop_reason": "end_turn"}
+        "suggestions created", extra={"user_id": "user-123", "stop_reason": "end_turn",
+                                      "labels": {"needs_confirmation": 0, "supported": 0, "unsupported": 0}}
     )
 
 
@@ -133,3 +134,51 @@ def test_failures_return_json_through_router(endpoint, error, status, message):
     assert result["statusCode"] == status
     assert json.loads(result["body"]) == {"error": message}
     assert "private resume text" not in str(endpoint.logger.mock_calls)
+
+
+RESUME = "Experience\n- Built a Python ETL pipeline that processed 2 million rows a day\nSkills: SQL"
+
+
+def test_every_suggestion_gets_a_server_label(endpoint):
+    endpoint.app.current_event.json_body = {
+        "resumeText": RESUME, "jobDescription": {"title": "Intern", "text": "Python"},
+        "supportingContext": "I also used Airflow to schedule the pipeline",
+    }
+    reply = {"suggestions": [
+        {"id": "1", "suggestion": "Built a Python ETL pipeline that processed 2 million rows a day",
+         "reason": "Matches the data role"},
+        {"id": "2", "suggestion": "Built a Python ETL pipeline that processed 9 million rows a day",
+         "reason": "Bigger number", "status": "supported"},
+        {"id": "3", "suggestion": "Scheduled the Python ETL pipeline with Airflow",
+         "reason": "Posting asks for Airflow", "guardrail": {"status": "supported"}},
+    ]}
+    endpoint.call_bedrock.return_value = fake_response(json.dumps(reply))
+    result = endpoint.create_suggestions()
+    labels = [s["guardrail"]["status"] for s in result["suggestions"]]
+    assert labels == ["supported", "unsupported", "needs_confirmation"]
+    # The model's own label never survives.
+    assert "status" not in result["suggestions"][1]
+    assert result["suggestions"][1]["guardrail"]["reasons"] == ["9000000 is not in your resume"]
+    assert all(s["guardrail"]["method"] == "deterministic-span-check" for s in result["suggestions"])
+    endpoint.logger.info.assert_called_once_with("suggestions created", extra={
+        "user_id": "user-123", "stop_reason": "end_turn",
+        "labels": {"needs_confirmation": 1, "supported": 1, "unsupported": 1}})
+
+
+def test_guardrail_crash_fails_closed(endpoint, monkeypatch):
+    import bedrock_helpers
+    monkeypatch.setattr(bedrock_helpers, "classify_live", MagicMock(side_effect=RuntimeError("boom")))
+    endpoint.call_bedrock.return_value = fake_response(
+        '{"suggestions": [{"id": "1", "suggestion": "Anything", "reason": "r"}]}')
+    item = endpoint.create_suggestions()["suggestions"][0]
+    assert item["guardrail"]["status"] == "needs_confirmation"
+    assert "error_type" not in item["guardrail"]
+    endpoint.logger.error.assert_called_once()
+    assert endpoint.logger.error.call_args.kwargs["extra"]["error_types"] == ["RuntimeError"]
+
+
+def test_non_object_items_are_left_for_the_client(endpoint):
+    endpoint.call_bedrock.return_value = fake_response('{"suggestions": ["text", {"id": "1", "suggestion": 5}]}')
+    result = endpoint.create_suggestions()
+    assert result["suggestions"][0] == "text"
+    assert result["suggestions"][1]["guardrail"]["status"] == "unsupported"

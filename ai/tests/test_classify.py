@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from ai.guardrails.classify import check_recommendation, classify
+from ai.guardrails.classify import check_recommendation, classify, classify_live, closest_line
 
 CASES = Path(__file__).resolve().parents[1] / "fixtures" / "adversarial" / "cases.json"
 MOCKS = CASES.parent.parent / "mock_responses"
@@ -482,3 +482,47 @@ class TestCheckRecommendation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestClassifyLive(unittest.TestCase):
+    """The live /suggestions shape has no original_bullet, so the whole resume is the source."""
+
+    RESUME = ("EXPERIENCE\n"
+              "- Wrote Python scripts to clean survey data, cutting manual work by 5 hours a week.\n"
+              "- Helped migrate weekly reports from Excel to SQL.\n"
+              "SKILLS\nPython, SQL, Excel")
+
+    def test_a_helped_on_another_bullet_does_not_flag_this_one(self):
+        suggestion = "Cut 5 hours of manual work a week by writing Python scripts to clean survey data."
+        self.assertEqual(classify(suggestion, self.RESUME)["status"], "needs_confirmation")
+        self.assertEqual(classify_live(suggestion, self.RESUME), {"status": "supported", "reasons": []})
+
+    def test_dropping_helped_from_the_rewritten_line_still_needs_confirmation(self):
+        result = classify_live("Migrated weekly reports from Excel to SQL.", self.RESUME)
+        self.assertEqual(result["status"], "needs_confirmation")
+        self.assertIn("Your resume says you helped; this drops that", result["reasons"])
+
+    def test_facts_still_come_from_the_whole_resume(self):
+        self.assertEqual(classify_live("Migrated reports to Kubernetes.", self.RESUME)["status"], "unsupported")
+        self.assertEqual(classify_live("Cut manual work by 9 hours a week.", self.RESUME)["status"], "unsupported")
+
+    def test_closest_line(self):
+        self.assertEqual(closest_line("Moved weekly reports from Excel to SQL", self.RESUME),
+                         "- Helped migrate weekly reports from Excel to SQL.")
+        self.assertEqual(closest_line("Add a Skills line for Terraform", self.RESUME), "")
+        self.assertEqual(closest_line("", self.RESUME), "")
+
+
+class TestFrontendFixtureLabels(unittest.TestCase):
+    """frontend/fixtures/suggestions/suggestions.json carries real guardrail output, not
+    hand-written labels: each one must be what classify_live gives today."""
+
+    def test_fixture_labels_match_the_guardrail(self):
+        root = Path(__file__).resolve().parents[2]
+        fixture = json.loads((root / "frontend/fixtures/suggestions/suggestions.json").read_text(encoding="utf-8"))
+        resume = json.loads((MOCKS / "full_analysis.json").read_text(encoding="utf-8"))["resume_text"]
+        for item in fixture["suggestions"]:
+            with self.subTest(item["id"]):
+                expected = classify_live(item["suggestion"], resume)
+                self.assertEqual({k: item["guardrail"][k] for k in ("status", "reasons")}, expected)
+                self.assertEqual(item["guardrail"]["method"], "deterministic-span-check")

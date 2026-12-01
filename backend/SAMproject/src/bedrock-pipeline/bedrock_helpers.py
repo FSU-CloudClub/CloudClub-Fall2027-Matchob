@@ -8,6 +8,10 @@ import boto3
 from botocore.config import Config
 from matchob_common.validators import REQUIRED, str_length, validate_fields
 
+# The deterministic guardrail from ai/guardrails, shipped in GuardrailsLayer
+# (templates/bedrock-template.yaml builds it with ai/Makefile).
+from ai.guardrails.classify import classify_live
+
 # IDs from the Bedrock console, passed in by the template. See docs/bedrock-pipeline/README.md.
 PROMPT_ARN = os.environ["PROMPT_ARN"]
 GUARDRAIL_ID = os.environ["GUARDRAIL_ID"]
@@ -96,3 +100,54 @@ def parse_reply(response):
     except ValueError:
         return None
     return reply if isinstance(reply, dict) else None
+
+
+# The only labels the guardrail gives. Anything else is never sent to the client.
+GUARDRAIL_STATUSES = {"supported", "needs_confirmation", "unsupported"}
+GUARDRAIL_METHOD = "deterministic-span-check"
+
+
+def check_suggestion(suggestion, resume_text, supporting_context):
+    """Return the guardrail label for one suggestion's text.
+
+    The label comes from ai/guardrails/classify.py (classify_live): rules, not the model. Every number, tool,
+    title, time unit and result word in the suggestion must appear in the resume (supported),
+    only in the user's supporting context (needs_confirmation) or nowhere (unsupported).
+    A crash in the check never passes a suggestion: it falls back to needs_confirmation.
+    """
+    text = suggestion if isinstance(suggestion, str) else ""
+    try:
+        result = classify_live(text, resume_text, supporting_context)
+    except Exception as error:  # noqa: BLE001: any failure must still label the item
+        return {"status": "needs_confirmation", "reasons": ["Matchob couldn't check this one"],
+                "method": GUARDRAIL_METHOD, "error_type": type(error).__name__}
+    status = result.get("status")
+    if status not in GUARDRAIL_STATUSES:
+        status = "needs_confirmation"
+    reasons = [r for r in result.get("reasons", []) if isinstance(r, str)]
+    return {"status": status, "reasons": reasons, "method": GUARDRAIL_METHOD}
+
+
+def label_suggestions(reply, resume_text, supporting_context):
+    """Add a server-made `guardrail` object to every suggestion in the model's reply.
+
+    The model never labels its own work: any `guardrail` or `status` key it wrote is removed
+    first, so the only label the client sees is the one computed here. Items that aren't
+    objects are left for the client's shape check to reject. Returns the count of each label
+    (for logging) and the names of any errors the check hit.
+    """
+    counts = dict.fromkeys(sorted(GUARDRAIL_STATUSES), 0)
+    errors = []
+    items = reply.get("suggestions")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        item.pop("status", None)
+        item.pop("guardrail", None)
+        label = check_suggestion(item.get("suggestion"), resume_text, supporting_context)
+        error_type = label.pop("error_type", None)
+        if error_type:
+            errors.append(error_type)
+        item["guardrail"] = label
+        counts[label["status"]] += 1
+    return counts, errors

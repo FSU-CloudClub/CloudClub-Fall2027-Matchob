@@ -1,15 +1,24 @@
-import type { Analysis, Evidence, Recommendation, Requirement } from '../../types/analysis';
+import type { Analysis, Evidence, Recommendation, Requirement, SuggestionsRequest } from '../../types/analysis';
+import type { ReviewData, SuggestionsResult } from '../../types/review';
+import type { Suggestion } from '../../types/suggestions';
 
 // Review rules, kept apart from the UI so they're easy to test.
 // Principle: Matchob must never add experience the resume doesn't support.
+//
+// Live /suggestions replies carry the backend guardrail's label (api-contracts.md):
+// supported, needs_confirmation or unsupported, from deterministic rules, not the model.
+// A reply without a label (an older backend, or a malformed label) gives kind 'unlabeled',
+// which follows the Needs Confirmation rule: Accept requires the "this is accurate" box.
+// A missing label never lowers the bar. The 'missing' kind only comes from the AI team's samples.
 
-export type CardKind = 'supported' | 'needs_confirmation' | 'unsupported' | 'missing';
+export type CardKind = 'supported' | 'needs_confirmation' | 'unsupported' | 'missing' | 'unlabeled';
 
 export const KIND_LABELS: Record<CardKind, string> = {
   supported: 'Supported',
   needs_confirmation: 'Needs Confirmation',
   unsupported: 'Unsupported',
   missing: 'Missing',
+  unlabeled: 'Check before accepting',
 };
 
 export type Decision = {
@@ -24,11 +33,24 @@ export const PENDING: Decision = { state: 'pending', editedText: null, confirmed
 
 export type ReviewItem = {
   key: string;
+  /** Card heading: the requirement (labeled samples) or "Suggestion N". */
+  title: string;
+  /** Labeled samples only. */
   requirement: Requirement | null;
-  recommendation: Recommendation | null;
   kind: CardKind;
+  /** The AI's suggested text. Can be empty. */
+  suggestion: string;
+  reason: string;
+  /** The resume line being rewritten (labeled samples only; '' otherwise). */
+  originalBullet: string;
+  /** Labeled samples only; [] otherwise. */
+  evidence: Evidence[];
   /** False when a resume evidence range doesn't point at its quoted text. */
   evidenceVerified: boolean;
+  /** True when the label came from the backend guardrail (live-shaped replies). */
+  guardrailChecked: boolean;
+  /** The guardrail's reasons for its label; [] for supported or labeled samples. */
+  guardrailReasons: string[];
 };
 
 /** True when resume_text.slice(start, end) equals the quoted text. */
@@ -48,14 +70,27 @@ export function cardKind(recommendation: Recommendation | null, evidenceVerified
 }
 
 /** One item per requirement, in posting order, plus any recommendation whose requirement is unknown. */
-export function buildReviewItems(analysis: Analysis): ReviewItem[] {
+function buildLabeledItems(analysis: Analysis): ReviewItem[] {
   const byRequirement = new Map<string, Recommendation>();
   for (const rec of analysis.recommendations) {
     if (!byRequirement.has(rec.requirement_id)) byRequirement.set(rec.requirement_id, rec);
   }
   const make = (key: string, requirement: Requirement | null, recommendation: Recommendation | null): ReviewItem => {
-    const evidenceVerified = (recommendation?.evidence ?? []).every((e) => evidenceMatches(analysis.resume_text, e));
-    return { key, requirement, recommendation, evidenceVerified, kind: cardKind(recommendation, evidenceVerified) };
+    const evidence = recommendation?.evidence ?? [];
+    const evidenceVerified = evidence.every((e) => evidenceMatches(analysis.resume_text, e));
+    return {
+      key,
+      title: requirement?.text || 'Suggestion',
+      requirement,
+      kind: cardKind(recommendation, evidenceVerified),
+      suggestion: recommendation?.suggestion ?? '',
+      reason: recommendation?.reason ?? '',
+      originalBullet: recommendation?.original_bullet ?? '',
+      evidence,
+      evidenceVerified,
+      guardrailChecked: false,
+      guardrailReasons: [],
+    };
   };
   const known = new Set(analysis.requirements.map((r) => r.id));
   return [
@@ -66,10 +101,38 @@ export function buildReviewItems(analysis: Analysis): ReviewItem[] {
   ];
 }
 
+/** Card kind for a contract-shaped suggestion: the guardrail's label, or 'unlabeled'. */
+export function liveKind(suggestion: Suggestion): CardKind {
+  // An empty suggestion has nothing to accept, whatever the label says.
+  if (!suggestion.guardrail || !suggestion.suggestion.trim()) return 'unlabeled';
+  return suggestion.guardrail.status;
+}
+
+/** Review cards for either a contract-shaped reply (guardrail labels) or a labeled sample. */
+export function buildReviewItems(data: ReviewData): ReviewItem[] {
+  if (data.shape === 'labeled') return buildLabeledItems(data.analysis);
+  return data.response.suggestions.map((s, i): ReviewItem => {
+    const kind = liveKind(s);
+    return {
+      key: `s-${s.id}`,
+      title: `Suggestion ${i + 1}`,
+      requirement: null,
+      kind,
+      suggestion: s.suggestion,
+      reason: s.reason,
+      originalBullet: '',
+      evidence: [],
+      evidenceVerified: true, // No evidence ranges are claimed, so none can fail to match.
+      guardrailChecked: kind !== 'unlabeled',
+      guardrailReasons: kind !== 'unlabeled' ? s.guardrail?.reasons ?? [] : [],
+    };
+  });
+}
+
 /** The user's edit, if it is non-empty and different from the AI suggestion. */
 export function effectiveEdit(item: ReviewItem, decision: Decision): string | null {
   const edited = decision.editedText?.trim();
-  if (!edited || edited === item.recommendation?.suggestion.trim()) return null;
+  if (!edited || edited === item.suggestion.trim()) return null;
   return edited;
 }
 
@@ -80,19 +143,21 @@ export function acceptBlockedReason(item: ReviewItem, decision: Decision): strin
   if (effectiveEdit(item, decision)) {
     return decision.confirmed ? null : 'Confirm your edited text is accurate before accepting.';
   }
+  if (!item.suggestion.trim()) return 'Nothing to accept: this suggestion is empty. Edit it or reject it.';
   if (item.kind === 'unsupported') return 'Unsupported suggestions can’t be accepted. Edit it to match your real experience, or reject it.';
+  if (item.kind === 'unlabeled' && !decision.confirmed) return 'Matchob can’t check this against your resume. Confirm it’s accurate before accepting.';
   if (item.kind === 'needs_confirmation' && !decision.confirmed) return 'Confirm this is accurate before accepting.';
   return null;
 }
 
 /** Whether the "this is accurate" checkbox should be shown. */
 export function needsConfirmation(item: ReviewItem, decision: Decision): boolean {
-  return item.kind === 'needs_confirmation' || effectiveEdit(item, decision) !== null;
+  return item.kind === 'needs_confirmation' || item.kind === 'unlabeled' || effectiveEdit(item, decision) !== null;
 }
 
 /** The text that would go into the resume if accepted. */
 export function acceptedText(item: ReviewItem, decision: Decision): string {
-  return effectiveEdit(item, decision) ?? item.recommendation?.suggestion ?? '';
+  return effectiveEdit(item, decision) ?? item.suggestion;
 }
 
 // ── Saved decisions ─────────────────────────────────────────────────────────
@@ -110,6 +175,18 @@ export function hashText(text: string): string {
 /** Stable key for one analysis (same job text + resume text → same key). */
 export function analysisKey(analysis: Pick<Analysis, 'job_text' | 'resume_text'>): string {
   return hashText(`${analysis.job_text}\u0000${analysis.resume_text}`);
+}
+
+/**
+ * Storage key (after the decisions prefix) for one result's decisions. Live and sample
+ * decisions never share a key, so a choice made on sample data can't carry over to live
+ * suggestions. An unlabeled reply has no resume or job text, so it's keyed by the request
+ * plus the suggestions themselves: a changed suggestion starts fresh.
+ */
+export function decisionsKeyFor(result: SuggestionsResult, request: SuggestionsRequest | null): string {
+  if (result.data.shape === 'labeled') return `labeled.${analysisKey(result.data.analysis)}`;
+  const origin = result.origin === 'live' ? 'live' : 'sample';
+  return `${origin}.${hashText(JSON.stringify({ request, suggestions: result.data.response.suggestions }))}`;
 }
 
 const STATES: readonly string[] = ['pending', 'accepted', 'rejected'];
@@ -151,7 +228,7 @@ export function acceptedEntries(items: ReviewItem[], decisions: Record<string, D
     if (!decision || decision.state !== 'accepted' || acceptBlockedReason(item, decision) !== null) return [];
     return [{
       key: item.key,
-      requirement: item.requirement?.text ?? 'Suggestion',
+      requirement: item.title,
       text: acceptedText(item, decision),
       edited: effectiveEdit(item, decision) !== null,
     }];

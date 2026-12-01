@@ -17,7 +17,7 @@ Parameters:
   UploadBucketName:
     Type: String
     Default: ""
-    Description: Existing uploads bucket name when updating a deployed stack; leave empty for new stacks.
+    Description: Existing uploads bucket name when updating a deployed stack (the stack keeps that bucket as it is); leave empty for new stacks.
 
 Conditions:
   HasUploadBucketName: !Not [!Equals [!Ref UploadBucketName, ""]]
@@ -54,6 +54,7 @@ Resources:
             - StackUuid: !Select [2, !Split ["/", !Ref "AWS::StackId"]]
         UserPoolArn: !GetAtt SharedStack.Outputs.UserPoolArn
         UsersTableName: !GetAtt ProfileStack.Outputs.UsersTableName
+        KeepExistingBucket: !If [HasUploadBucketName, "true", "false"]
 
   BedrockStack:
     Type: AWS::Serverless::Application

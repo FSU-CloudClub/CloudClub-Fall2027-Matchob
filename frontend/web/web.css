@@ -21,6 +21,7 @@ body.web-page { background: var(--page-bg); }
 .web-header__actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .web-header__actions .privacy-link { margin: 0; }
 .web-header__actions .theme-toggle { margin-left: 0; }
+.web-signed-in { color: var(--muted); font-size: 13px; }
 
 .web-body {
   display: grid;
@@ -47,6 +48,8 @@ body.web-page { background: var(--page-bg); }
 .web-steps button:hover { background: var(--glass-surface-hover); }
 .web-steps button[aria-current='step'] { background: var(--glass-surface); color: var(--text); font-weight: 650; box-shadow: inset 3px 0 0 var(--eyebrow); }
 .web-steps button:focus-visible { outline: 3px solid var(--eyebrow); outline-offset: 1px; }
+.web-steps button:disabled { opacity: .5; cursor: default; }
+.web-steps button:disabled:hover { background: none; }
 
 .web-main { min-width: 0; }
 .web-main .navigation { margin-top: 8px; }
