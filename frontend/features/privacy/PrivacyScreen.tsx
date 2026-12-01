@@ -7,6 +7,7 @@ import { clearFlowData } from '../../utils/flowState';
 import { acceptPrivacy, clearPrivacyAcceptance } from '../../utils/privacy';
 import '../resumes/ResumeVault.css'; // Reuses the resume delete dialog styles.
 import './PrivacyScreen.css';
+import { expandedAutofill } from '../autofill/expandedConfig';
 
 // DRAFT notice text: written to match what the code does today. The team should
 // review it before any real users (see FRONTEND_GUIDE.md §13).
@@ -30,6 +31,7 @@ function PrivacyNotice() {
       <h3>Autofill</h3>
       <ul>
         <li>Autofill (browser extension only) runs only when you click it, only on the page you’re on, and you review every field before submitting.</li>
+        {expandedAutofill && <li>Your reviewed application details, including any address and eligibility answers you enter, stay on this device {platform.sessionStoreLifetime}. They are not sent to the AI suggestions service or saved in your cloud profile. Attachments and final submission stay under your control.</li>}
       </ul>
       <h3>Your choices</h3>
       <ul>

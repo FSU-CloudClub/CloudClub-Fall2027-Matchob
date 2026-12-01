@@ -5,6 +5,7 @@
 
 .popup {
   width: 360px;
+  max-width: 100%;
   min-height: 310px;
   background: var(--surface-page);
 }

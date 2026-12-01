@@ -75,8 +75,9 @@ async function runSignOut(config: CognitoConfig) {
 
 /** Called once from entrypoints/background.ts. */
 export function registerAuthHandler() {
+  if (import.meta.env.WXT_AUTH_ENABLED !== 'true') return;
   const config = extensionConfig();
-  if (import.meta.env.WXT_AUTH_ENABLED !== 'true' || !config) return;
+  if (!config) return;
   browser.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (reply: AuthReply) => void) => {
     const request = message as Partial<AuthRequest> | null;
     if (request?.type !== AUTH_MESSAGE) return undefined;

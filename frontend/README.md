@@ -22,6 +22,12 @@ WXT opens Chrome with the extension loaded. Click the Matchob extension icon to 
 
 ## Load and test in Chrome
 
+For the opt-in expanded autofill demonstration, follow the
+[sample-application demo runbook](../qa/expanded-autofill-demo.md). It combines
+the shared design and existing sign-in flow with reviewed application details,
+and supports only the included local sample application. Default builds retain
+the contact-only flow.
+
 For a manual check without the development runner:
 
 1. Run `npm run build` from `frontend/`.

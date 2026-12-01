@@ -1,0 +1,11 @@
+Job title: Software Engineering Intern
+Company: Tallow & Pine Software
+
+Paste the following into Full job description:
+
+Requirements
+Experience writing Python scripts to automate data work
+Experience deploying containerized applications on Kubernetes
+Nice to have
+Experience leading a data migration project
+Experience with Terraform

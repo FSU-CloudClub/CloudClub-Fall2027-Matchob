@@ -1,4 +1,6 @@
 import type { ParsedResume, ResumeSection } from '../types/resumeData';
+import { expandedAutofill } from '../features/autofill/expandedConfig';
+import { applicationAccount } from '../utils/applicationIdentity';
 
 // Frontend wrapper around the Data team's parser (data/pdfParser.ts and
 // data/resumeContactExtractor.ts). It doesn't change their code; it adds the
@@ -69,7 +71,10 @@ export async function parseResumeFile(
   info: { fileName: string; contentType: string; resumeId?: string | null },
 ): Promise<ParseOutcome> {
   try {
-    return await parse(file, info);
+    const account = expandedAutofill ? await applicationAccount() : null;
+    const result = await parse(file, info);
+    if (result.ok && account) result.resume.source.applicationAccount = account;
+    return result;
   } catch {
     return failure('error', 'Matchob couldn’t read this resume. It’s still saved in your Vault.');
   }

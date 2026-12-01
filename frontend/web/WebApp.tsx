@@ -13,6 +13,8 @@ import { RecommendationReviewScreen } from '../pages/RecommendationReviewScreen'
 import { ResumeContextScreen } from '../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../pages/SupportingContextScreen';
 import { backendMode } from '../services/config';
+import { ExpandedAutofillPanel } from '../features/autofill/ExpandedAutofillPanel';
+import { expandedAutofill } from '../features/autofill/expandedConfig';
 import { flowSteps, stepBlockedReason } from '../utils/flow';
 import { FlowProvider, useFlow } from '../utils/flowState';
 import { hasAcceptedPrivacy, subscribePrivacy } from '../utils/privacy';
@@ -41,7 +43,7 @@ const steps: Array<{ label: string; Screen: ComponentType }> = [
   { label: flowSteps[3], Screen: JobDescriptionScreen },
   { label: flowSteps[4], Screen: SupportingContextScreen },
   { label: flowSteps[5], Screen: RecommendationReviewScreen },
-  { label: flowSteps[6], Screen: ExtensionOnlyScreen },
+  { label: flowSteps[6], Screen: expandedAutofill ? ExpandedAutofillPanel : ExtensionOnlyScreen },
 ];
 
 const RESUMES_STEP = 1;
