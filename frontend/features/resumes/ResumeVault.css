@@ -150,9 +150,16 @@
   min-height: 0;
 }
 
-.popup:has(.resume-vault) > .brand,
-.popup:has(.resume-vault) > .navigation,
-.popup:has(.resume-vault) > .step-label {
+/* The popup is a fixed-height column; only the Vault list scrolls. */
+.popup:has(.resume-vault) > .app-band { flex-shrink: 0; }
+.popup:has(.resume-vault) > .app-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.popup:has(.resume-vault) > .app-content > .navigation,
+.popup:has(.resume-vault) > .app-content > .step-label {
   flex-shrink: 0;
 }
 
@@ -246,17 +253,17 @@
 }
 
 @media (max-width: 340px) {
-  .popup-page .popup:has(.resume-vault) { padding: 18px 14px; }
+  .popup-page .popup:has(.resume-vault) > .app-content { padding: 0 14px 18px; }
   .resume-row { gap: 8px; }
   .resume-vault { margin-top: 22px; margin-bottom: 20px; }
   .resume-vault-summary { margin-top: 14px; }
 }
 
 @media (max-height: 520px) {
-  .popup-page .popup:has(.resume-vault) { max-height: 440px; padding-top: 16px; padding-bottom: 16px; }
+  .popup-page .popup:has(.resume-vault) { max-height: 440px; }
   .resume-vault { margin-top: 18px; margin-bottom: 16px; }
   .resume-vault-summary { margin-top: 12px; }
-  .popup:has(.resume-vault) > .step-label { margin-top: 10px; }
+  .popup:has(.resume-vault) > .app-content > .step-label { margin-top: 10px; }
 }
 
 @media (pointer: coarse) {
@@ -270,3 +277,40 @@
 .resume-file-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .resume-file-actions .button { min-height: 32px; padding: 6px 12px; font-size: var(--text-xs); }
 .resume-file-actions p { width: 100%; font-size: 11px; }
+
+/* Plain buttons and inputs in the Vault (Refresh, rename and tag editor): small pills and
+   the shared field look. */
+.resume-vault-summary button,
+.resume-metadata-editor button:not(.button) {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+.resume-vault-summary button:hover:not(:disabled),
+.resume-metadata-editor button:not(.button):hover:not(:disabled) { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
+.resume-vault-summary button:disabled,
+.resume-metadata-editor button:not(.button):disabled { opacity: .55; cursor: not-allowed; }
+.resume-metadata-editor { display: grid; gap: var(--space-2); }
+.resume-metadata-editor input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.resume-metadata-editor input:focus-visible { border-color: var(--accent); outline: 3px solid var(--focus); outline-offset: 1px; }
+.resume-tag-input-row { display: flex; gap: var(--space-2); }
+.resume-metadata-editor .resume-tag { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 4px 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-sunken); font-size: var(--text-xs); }
+.resume-metadata-editor .resume-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
