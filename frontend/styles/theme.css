@@ -161,31 +161,3 @@ body { margin: 0; }
     scroll-behavior: auto !important;
   }
 }
-
-/*
-  Legacy names used by older component CSS, mapped onto the tokens above. Components move
-  to the semantic tokens as they're restyled; remove an alias once nothing uses it.
-*/
-:root,
-:root[data-theme='dark'] {
-  --page-bg: var(--surface-page);
-  --text: var(--ink);
-  --muted: var(--ink-2);
-  --subtle: var(--ink-3);
-  --eyebrow: var(--accent);
-  --secondary-ink: var(--ink);
-  --panel-bg: var(--surface);
-  --panel-border: var(--line);
-  --panel-text: var(--ink);
-  --panel-muted: var(--ink-2);
-  --card-line: var(--line);
-  --panel-shadow: rgb(42 15 24 / .08);
-  --popup-gutter: var(--surface-sunken);
-  --glass-gold-text: var(--accent);
-  --glass-surface: var(--surface);
-  --glass-surface-hover: var(--accent-tint);
-  --glass-card: var(--surface);
-  --glass-border: var(--line-strong);
-  --glass-gold-border: var(--gold);
-  --glass-shadow: var(--shadow-1);
-}

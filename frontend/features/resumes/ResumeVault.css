@@ -197,13 +197,13 @@
 
 .resume-delete-dialog p {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: 13px;
   line-height: 1.5;
 }
 
 .resume-delete-dialog strong {
-  color: var(--text);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -229,7 +229,7 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--text);
+  color: var(--ink);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
