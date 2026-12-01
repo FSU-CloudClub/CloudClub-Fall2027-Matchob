@@ -1,0 +1,163 @@
+/*
+  Matchob theme: one set of design tokens for the web app, popup and side panel.
+  Imported first by styles/components.css, which every surface loads.
+
+  Palette: FSU Garnet #782F40 and Gold #CEB888, plus white, near-black and soft tints.
+  Contrast (WCAG 2.x, checked; table in FRONTEND_GUIDE.md):
+    - white on garnet 9.2:1, garnet on white 9.2:1, gold on garnet 4.8:1, gold on near-black 9.6:1
+    - gold on white is 1.9:1: NEVER use gold for text on a light background. On light
+      surfaces, text and links are --accent (garnet); gold is for accents, glows and dark areas.
+  Use the semantic tokens (--surface, --ink, --accent, ...) in components, not raw palette
+  values, so dark mode works by redefining them below.
+*/
+
+:root {
+  /* ── Palette (fixed in both modes) ── */
+  --garnet: #782f40;
+  --garnet-700: #64263a;
+  --garnet-800: #4d1c2b;
+  --garnet-900: #2a0f18;
+  --garnet-500: #9a4258;
+  --garnet-100: #efdde1;
+  --garnet-50: #f8eff1;
+  --gold: #ceb888;
+  --gold-300: #e2d2a8;
+  --gold-100: #f3e4c4;
+  --gold-50: #faf5e9;
+  --near-black: #1a1014;
+  --white: #ffffff;
+
+  /* ── Semantic colors (light) ── */
+  --surface: #ffffff;           /* cards */
+  --surface-page: #faf7f5;      /* page background */
+  --surface-sunken: #f4eeeb;    /* wells, gutters, inputs on cards */
+  --surface-raised: #ffffff;
+  --line: #e7ddd9;
+  --line-strong: #cdbfba;
+  --ink: #1d1418;               /* body text, 18:1 on white */
+  --ink-2: #4f4347;             /* secondary text, 9.4:1 */
+  --ink-3: #685b60;             /* captions, 6.4:1 */
+  --accent: var(--garnet);      /* links, eyebrows, active states on light */
+  --accent-hover: var(--garnet-700);
+  --accent-tint: var(--garnet-50);
+  --accent-tint-strong: var(--garnet-100);
+  --on-accent: #ffffff;         /* text on --accent backgrounds */
+  --primary-bg: var(--garnet);  /* primary buttons */
+  --primary-bg-hover: var(--garnet-700);
+  --mark-bg: var(--gold-100);   /* highlighted evidence */
+  --mark-ink: var(--garnet);
+
+  --success: #2f6b3a;  --success-bg: #e9f3eb;  --success-line: #b9d8bf;
+  --warning: #7a4f00;  --warning-bg: #fbf1dc;  --warning-line: #e8cf98;
+  --danger: #a43b2f;   --danger-bg: #fbe9e6;   --danger-line: #eec0b9;
+  --neutral: #4f4a44;  --neutral-bg: #efeae6;  --neutral-line: #d8d0ca;
+
+  /* ── Gradients ── */
+  --grad-hero:
+    radial-gradient(60% 55% at 78% 30%, rgb(206 184 136 / .34), transparent 70%),
+    radial-gradient(45% 50% at 12% 85%, rgb(154 66 88 / .45), transparent 70%),
+    linear-gradient(150deg, #5a2131 0%, #2a0f18 52%, #140b0f 100%);
+  --grad-band:
+    radial-gradient(120% 140% at 100% 0%, rgb(206 184 136 / .28), transparent 55%),
+    linear-gradient(120deg, #782f40 0%, #4d1c2b 60%, #2a0f18 100%);
+  --glow-gold: 0 0 0 1px rgb(206 184 136 / .35), 0 10px 40px rgb(206 184 136 / .18);
+
+  /* ── Spacing scale ── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+  --space-9: 72px;
+
+  /* ── Radii ── */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* ── Shadows (soft, layered, warm) ── */
+  --shadow-1: 0 1px 2px rgb(42 15 24 / .06), 0 1px 1px rgb(42 15 24 / .04);
+  --shadow-2: 0 6px 16px rgb(42 15 24 / .07), 0 2px 4px rgb(42 15 24 / .05);
+  --shadow-3: 0 22px 48px rgb(42 15 24 / .16), 0 6px 14px rgb(42 15 24 / .08);
+
+  /* ── Type ── */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: ui-serif, Georgia, 'Times New Roman', serif;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 26px;
+  --text-2xl: 34px;
+  --text-3xl: clamp(36px, 6.2vw, 64px);
+  --leading-tight: 1.15;
+  --leading: 1.5;
+
+  /* ── Focus ── */
+  --focus: var(--garnet);
+  --focus-on-dark: var(--gold);
+  --focus-ring: 0 0 0 3px var(--surface), 0 0 0 5px var(--focus);
+
+  /* ── Motion ── */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dur-fast: 120ms;
+  --dur: 220ms;
+
+  color-scheme: light;
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  color: var(--ink);
+  background: var(--surface-page);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: #1c1517;
+  --surface-page: #120d0f;
+  --surface-sunken: #241b1e;
+  --surface-raised: #241b1e;
+  --line: #3a2d31;
+  --line-strong: #56454a;
+  --ink: #f6f1ee;
+  --ink-2: #cdc2be;
+  --ink-3: #b0a4a0;
+  --accent: #e8aebb;            /* light garnet: 9.6:1 on dark surface */
+  --accent-hover: #f2c6cf;
+  --accent-tint: rgb(232 174 187 / .1);
+  --accent-tint-strong: rgb(232 174 187 / .18);
+  --on-accent: #ffffff;
+  --primary-bg: var(--garnet-500); /* white text 6.4:1 */
+  --primary-bg-hover: #ad4d66;
+  --mark-bg: rgb(206 184 136 / .28);
+  --mark-ink: #f6f1ee;
+
+  --success: #93d3a0;  --success-bg: rgb(147 211 160 / .1);  --success-line: rgb(147 211 160 / .35);
+  --warning: #f0c46a;  --warning-bg: rgb(240 196 106 / .1);  --warning-line: rgb(240 196 106 / .35);
+  --danger: #ffa294;   --danger-bg: rgb(255 162 148 / .1);   --danger-line: rgb(255 162 148 / .35);
+  --neutral: #cfc8c2;  --neutral-bg: rgb(255 255 255 / .06); --neutral-line: rgb(255 255 255 / .16);
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .3);
+  --shadow-2: 0 6px 16px rgb(0 0 0 / .32), 0 2px 4px rgb(0 0 0 / .2);
+  --shadow-3: 0 22px 48px rgb(0 0 0 / .45), 0 6px 14px rgb(0 0 0 / .25);
+  --focus: var(--gold);
+}
+
+/* ── Base ── */
+* { box-sizing: border-box; }
+body { margin: 0; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

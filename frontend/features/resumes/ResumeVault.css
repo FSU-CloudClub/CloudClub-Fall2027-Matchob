@@ -5,8 +5,8 @@
   flex-wrap: wrap;
   gap: 8px;
   margin: 22px 0 10px;
-  color: var(--muted);
-  font-size: 12px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 
 .resume-list {
@@ -27,7 +27,7 @@
   padding: 12px 2px;
 }
 
-.resume-row + .resume-row { border-top: 1px solid var(--card-line); }
+.resume-row + .resume-row { border-top: 1px solid var(--line); }
 
 .resume-thumbnail {
   flex: none;
@@ -51,37 +51,37 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text);
+  color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.resume-name:hover { text-decoration: underline; }
+.resume-name:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .resume-actions { position: relative; }
 .resume-more {
   width: 32px;
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: 22px;
   cursor: pointer;
 }
-.resume-more:hover { background: var(--glass-surface-hover); }
+.resume-more:hover { background: var(--accent-tint); color: var(--accent); }
 .resume-action-menu {
   position: absolute;
   top: 32px;
   right: 0;
   z-index: 1;
-  width: 110px;
+  width: 120px;
   padding: 4px;
-  border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  background: var(--page-bg);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-3);
 }
 .resume-action-menu button {
   display: block;
@@ -89,23 +89,17 @@
   min-height: 36px;
   padding: 7px 9px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text);
+  color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
 }
-.resume-action-menu button:hover { background: var(--glass-surface-hover); }
+.resume-action-menu button:hover { background: var(--accent-tint); color: var(--accent); }
 
-:root:not([data-theme='dark']) .resume-more:hover,
-:root:not([data-theme='dark']) .resume-action-menu button:hover {
-  background: #ded9ce;
-  color: #25231e;
-}
-
-.resume-vault button:focus-visible { outline: 2px solid var(--eyebrow); outline-offset: 2px; }
+.resume-vault button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .resume-vault .resume-notice { font-size: 11px; margin-bottom: 8px; }
 .resume-notice:empty { display: none; }
 
@@ -124,21 +118,21 @@
 
 .resume-tags li {
   max-width: 100%;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--glass-surface-hover);
-  color: var(--muted);
-  font-size: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .resume-vault-empty {
   padding: 28px 16px;
-  border: 1px dashed var(--glass-border);
-  border-radius: 14px;
-  background: var(--glass-card);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   text-align: center;
 }
 
@@ -156,9 +150,16 @@
   min-height: 0;
 }
 
-.popup:has(.resume-vault) > .brand,
-.popup:has(.resume-vault) > .navigation,
-.popup:has(.resume-vault) > .step-label {
+/* The popup is a fixed-height column; only the Vault list scrolls. */
+.popup:has(.resume-vault) > .app-band { flex-shrink: 0; }
+.popup:has(.resume-vault) > .app-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.popup:has(.resume-vault) > .app-content > .navigation,
+.popup:has(.resume-vault) > .app-content > .step-label {
   flex-shrink: 0;
 }
 
@@ -179,23 +180,15 @@
 }
 
 
-:root:not([data-theme='dark']) .resume-tags li {
-  background: #e2ded4;
-  color: #494438;
-}
-
 .resume-delete-dialog {
-  --danger: #b42318;
   width: min(320px, calc(100vw - 32px));
-  padding: 18px;
-  border: 1px solid var(--glass-border);
-  border-radius: 14px;
-  background: var(--page-bg);
-  color: var(--text);
-  box-shadow: var(--glass-shadow);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-3);
 }
-
-:root[data-theme='dark'] .resume-delete-dialog { --danger: #f04438; }
 
 .resume-delete-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 :root[data-theme='dark'] .resume-delete-dialog::backdrop { background: rgb(0 0 0 / 0.55); }
@@ -204,13 +197,13 @@
 
 .resume-delete-dialog p {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: 13px;
   line-height: 1.5;
 }
 
 .resume-delete-dialog strong {
-  color: var(--text);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -232,27 +225,26 @@
 
 .resume-delete-actions button {
   min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--glass-border);
-  border-radius: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--text);
+  color: var(--ink);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 
-.resume-delete-actions button:hover:not(:disabled) { background: var(--glass-surface-hover); }
+.resume-delete-actions button:hover:not(:disabled) { background: var(--accent-tint); }
 
 .resume-delete-actions .resume-delete-confirm {
-  border-color: var(--danger);
-  background: var(--danger);
+  border-color: #a43b2f;
+  background: #a43b2f; /* white text 6.5:1 in both themes */
   color: #fff;
 }
 
 .resume-delete-actions .resume-delete-confirm:hover:not(:disabled) {
-  background: var(--danger);
-  filter: brightness(0.92);
+  background: #8f3227;
 }
 
 .resume-delete-actions button:disabled {
@@ -261,17 +253,17 @@
 }
 
 @media (max-width: 340px) {
-  .popup-page .popup:has(.resume-vault) { padding: 18px 14px; }
+  .popup-page .popup:has(.resume-vault) > .app-content { padding: 0 14px 18px; }
   .resume-row { gap: 8px; }
   .resume-vault { margin-top: 22px; margin-bottom: 20px; }
   .resume-vault-summary { margin-top: 14px; }
 }
 
 @media (max-height: 520px) {
-  .popup-page .popup:has(.resume-vault) { max-height: 440px; padding-top: 16px; padding-bottom: 16px; }
+  .popup-page .popup:has(.resume-vault) { max-height: 440px; }
   .resume-vault { margin-top: 18px; margin-bottom: 16px; }
   .resume-vault-summary { margin-top: 12px; }
-  .popup:has(.resume-vault) > .step-label { margin-top: 10px; }
+  .popup:has(.resume-vault) > .app-content > .step-label { margin-top: 10px; }
 }
 
 @media (pointer: coarse) {
@@ -279,9 +271,46 @@
   .resume-action-menu button { min-height: 44px; }
 }
 
-.resume-view-switch { display: flex; gap: 4px; padding: 4px; margin-top: 10px; border: 1px solid var(--glass-border); border-radius: 10px; }
-.resume-view-switch button { flex: 1; padding: 9px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
-.resume-view-switch button[aria-pressed='true'] { background: var(--glass-surface-hover); color: var(--text); font-weight: 700; }
+.resume-view-switch { display: flex; gap: 4px; padding: 4px; margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-sunken); }
+.resume-view-switch button { flex: 1; padding: 8px 4px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-2); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.resume-view-switch button[aria-pressed='true'] { background: var(--surface); color: var(--accent); font-weight: 700; box-shadow: var(--shadow-1); }
 .resume-file-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.resume-file-actions .button { padding: 6px 10px; font-size: 11px; }
+.resume-file-actions .button { min-height: 32px; padding: 6px 12px; font-size: var(--text-xs); }
 .resume-file-actions p { width: 100%; font-size: 11px; }
+
+/* Plain buttons and inputs in the Vault (Refresh, rename and tag editor): small pills and
+   the shared field look. */
+.resume-vault-summary button,
+.resume-metadata-editor button:not(.button) {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+.resume-vault-summary button:hover:not(:disabled),
+.resume-metadata-editor button:not(.button):hover:not(:disabled) { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
+.resume-vault-summary button:disabled,
+.resume-metadata-editor button:not(.button):disabled { opacity: .55; cursor: not-allowed; }
+.resume-metadata-editor { display: grid; gap: var(--space-2); }
+.resume-metadata-editor input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.resume-metadata-editor input:focus-visible { border-color: var(--accent); outline: 3px solid var(--focus); outline-offset: 1px; }
+.resume-tag-input-row { display: flex; gap: var(--space-2); }
+.resume-metadata-editor .resume-tag { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 4px 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-sunken); font-size: var(--text-xs); }
+.resume-metadata-editor .resume-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

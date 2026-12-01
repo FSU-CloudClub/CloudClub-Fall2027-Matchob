@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { HighlightedExcerpt } from './HighlightedExcerpt';
+import { KindIcon } from './KindIcon';
 import {
   KIND_LABELS,
   PENDING,
@@ -44,7 +45,7 @@ export function RecommendationCard({ item, texts, decision, onChange }: Recommen
   return (
     <li className={`rec-card rec-card--${kind}`} aria-labelledby={`${id}-title`}>
       <div className="rec-card__header">
-        <span className={`rec-badge rec-badge--${kind}`}>{KIND_LABELS[kind]}</span>
+        <span className={`rec-badge rec-badge--${kind}`}><KindIcon kind={kind} />{KIND_LABELS[kind]}</span>
         {requirement && <span className="rec-priority">{requirement.priority === 'must' ? 'Must have' : 'Nice to have'}</span>}
       </div>
       <h3 id={`${id}-title`} className="rec-card__title">{item.title}</h3>

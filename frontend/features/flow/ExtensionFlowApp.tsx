@@ -100,7 +100,12 @@ function FlowBody({ surface }: { surface: ExtensionSurface }) {
   const nextIsHandoff = surface === 'popup' && step === AUTOFILL_STEP - 1;
 
   return (
-    <AppLayout defaultTheme="light" surface={surface} actions={headerAction}>
+    <AppLayout
+      defaultTheme="light"
+      surface={surface}
+      actions={headerAction}
+      progress={showPrivacy ? undefined : { current: step, total: steps.length, label: steps[step]?.label ?? '' }}
+    >
       <ProfileGate>
         {showPrivacy ? (
           <PrivacyScreen mode="manage" onClose={() => setShowPrivacy(false)} />
@@ -122,7 +127,6 @@ function FlowBody({ surface }: { surface: ExtensionSurface }) {
             )}
             {blocked && step !== 0 && <p id="nav-blocked" className="panel-error">{blocked}</p>}
             {panelError && <p className="panel-error" role="alert">{panelError}</p>}
-            <p className="step-label">{steps[step]?.label} · {step + 1} of {steps.length}</p>
             {step === 0 && (
               <div className="landing-extras">
                 <SurfacePreference />
