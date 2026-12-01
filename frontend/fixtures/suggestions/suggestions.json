@@ -2,8 +2,8 @@
   "suggestions": [
     {
       "id": "1",
-      "suggestion": "Cut 5 hours of manual work a week for a campus office by writing Python scripts to clean survey data.",
-      "reason": "The posting asks for experience writing Python scripts to automate data work. Leading with the result makes that easy to spot.",
+      "suggestion": "Wrote Python scripts to clean survey data for a campus office, cutting manual work by 5 hours a week.",
+      "reason": "The posting asks for experience writing Python scripts to automate data work. This existing bullet states that experience and its result.",
       "guardrail": {
         "status": "supported",
         "reasons": [],

@@ -38,6 +38,20 @@ describe('mock mode', () => {
 });
 
 describe('real mode', () => {
+  it('forwards the Cognito ID token through a localhost proxy instead of a local test identity', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { suggestions: [] }));
+    const result = await createRealSuggestionsApi({ baseUrl: 'http://localhost:5175/live-suggestions', getIdToken: async () => 'synthetic-id-token', fetchImpl }).getSuggestions(request);
+    expect(result.origin).toBe('live');
+    expect((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'synthetic-id-token' });
+  });
+
+  it('does not send an unauthenticated request when the signed-in session expires', async () => {
+    const fetchImpl = vi.fn();
+    const result = await createRealSuggestionsApi({ baseUrl: BASE, getIdToken: async () => null, fetchImpl }).getSuggestions(request);
+    expect(result.origin).toBe('fallback');
+    expect(result.fallbackReason).toMatch(/sign in again/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it('returns a live, unlabeled result and sends the request body', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, { suggestions: [{ id: '1', suggestion: 'S', reason: 'R' }] }));
     const result = await createRealSuggestionsApi({ baseUrl: BASE, fetchImpl }).getSuggestions(request);

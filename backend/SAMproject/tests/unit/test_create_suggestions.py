@@ -177,6 +177,22 @@ def test_guardrail_crash_fails_closed(endpoint, monkeypatch):
     assert endpoint.logger.error.call_args.kwargs["extra"]["error_types"] == ["RuntimeError"]
 
 
+@pytest.mark.parametrize("resume,suggestion", [
+    ("- Built a React form for club events.\n- Reduced database query time by 30% using SQL.",
+     "Built a React form for club events, reducing query time by 30%."),
+    ("- Reduced costs by 20%.\n- Reviewed sales reports.", "Increased sales by 20%."),
+    ("- Scheduled weekly tournaments in the student union.",
+     "Promoted and scheduled weekly tournaments in the student union, coordinating event communications."),
+])
+def test_unverified_rewrites_cannot_become_supported_in_the_endpoint(endpoint, resume, suggestion):
+    endpoint.app.current_event.json_body = {
+        "resumeText": resume, "jobDescription": {"title": "Intern", "text": "Relevant work"}}
+    endpoint.call_bedrock.return_value = fake_response(json.dumps({"suggestions": [
+        {"id": "1", "suggestion": suggestion, "reason": "Test", "guardrail": {"status": "supported"}}]}))
+    item = endpoint.create_suggestions()["suggestions"][0]
+    assert item["guardrail"]["status"] != "supported"
+
+
 def test_non_object_items_are_left_for_the_client(endpoint):
     endpoint.call_bedrock.return_value = fake_response('{"suggestions": ["text", {"id": "1", "suggestion": 5}]}')
     result = endpoint.create_suggestions()

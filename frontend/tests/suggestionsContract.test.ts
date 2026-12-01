@@ -113,17 +113,18 @@ describe('stored results', () => {
 
   it('never stores a fallback result', () => {
     expect(toStored({ origin: 'fallback', data: unlabeled, fallbackReason: 'busy' })).toBeNull();
-    expect(fromStored({ v: 2, origin: 'fallback', data: unlabeled })).toBeNull();
+    expect(fromStored({ v: 3, origin: 'fallback', data: unlabeled })).toBeNull();
   });
 
   it('rejects older formats and malformed entries, so they are fetched again', () => {
     expect(fromStored(labeledFull)).toBeNull(); // The format saved before this change.
     expect(fromStored({ v: 1, origin: 'live', data: unlabeled })).toBeNull();
-    expect(fromStored({ v: 2, origin: 'live', data: { shape: 'unlabeled', response: { suggestions: 'x' } } })).toBeNull();
+    expect(fromStored({ v: 2, origin: 'live', data: unlabeled })).toBeNull(); // Old Supported labels must be fetched again.
+    expect(fromStored({ v: 3, origin: 'live', data: { shape: 'unlabeled', response: { suggestions: 'x' } } })).toBeNull();
     expect(fromStored(null)).toBeNull();
   });
 
   it('never trusts labels from a stored "live" entry', () => {
-    expect(fromStored({ v: 2, origin: 'live', data: labeled })).toBeNull();
+    expect(fromStored({ v: 3, origin: 'live', data: labeled })).toBeNull();
   });
 });
