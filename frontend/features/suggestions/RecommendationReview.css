@@ -177,3 +177,16 @@
 .screen .rec-accepted__note,
 .screen .rec-accepted__status { margin-top: 6px; color: var(--subtle); font-size: 12px; }
 .screen .rec-accepted__status:empty { display: none; }
+/* Guest by default: live suggestions need sign-in (SignInNotice.tsx). */
+.sign-in-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 9px 11px;
+  border: 1px solid var(--rec-confirm);
+  border-radius: 8px;
+  background: var(--rec-confirm-bg);
+}
+.sign-in-notice p { flex: 1; margin: 0; font-size: 13px; color: var(--text); }
+.sign-in-notice .button { padding: 6px 11px; font-size: 12px; }

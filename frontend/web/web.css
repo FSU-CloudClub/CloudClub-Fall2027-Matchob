@@ -21,6 +21,7 @@ body.web-page { background: var(--page-bg); }
 .web-header__actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .web-header__actions .privacy-link { margin: 0; }
 .web-header__actions .theme-toggle { margin-left: 0; }
+.web-signed-in { color: var(--muted); font-size: 13px; }
 
 .web-body {
   display: grid;
