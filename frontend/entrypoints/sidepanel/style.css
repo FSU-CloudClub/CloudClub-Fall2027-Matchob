@@ -1,51 +1,24 @@
+/* Side panel: same frame as the popup, fluid from very narrow to wide. */
 .sidepanel {
-  position: relative;
-  isolation: isolate;
   width: 100%;
   min-width: 0;
   min-height: 100vh;
-  padding: 24px 18px;
 }
 
-.sidepanel::before,
-.sidepanel::after {
-  position: fixed;
-  z-index: -1;
-  width: 600px;
-  height: 230px;
-  border: 42px solid #c7d0d016;
-  border-radius: 50%;
-  content: '';
-  filter: blur(12px);
-  pointer-events: none;
+/* Keep the band's contents and the page at a readable width when the panel is wide. */
+.sidepanel .app-band > *,
+.sidepanel .app-content {
+  width: 100%;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
 }
+.sidepanel .app-content { padding: 0 var(--space-4) var(--space-7); }
 
-.sidepanel::before {
-  top: -105px;
-  left: -265px;
-  transform: rotate(-16deg);
-}
-
-.sidepanel::after {
-  right: -300px;
-  bottom: -105px;
-  transform: rotate(-16deg);
-}
-
-:root:not([data-theme='dark']) .sidepanel::before,
-:root:not([data-theme='dark']) .sidepanel::after {
-  border-color: #47423b10;
-}
-
-.sidepanel .autofill-screen {
-  margin: 26px 0 18px;
-}
-
-/* The side panel now runs the whole flow: keep every block at a readable width. */
-@media (min-width: 560px) {
-  .sidepanel > * {
-    max-width: 520px;
-    margin-left: auto;
-    margin-right: auto;
-  }
+@media (max-width: 320px) {
+  .sidepanel .app-band { padding: var(--space-3) var(--space-3) var(--space-4); }
+  .sidepanel .app-content { padding: 0 var(--space-3) var(--space-6); }
+  .sidepanel .theme-toggle { padding: 4px 9px; }
+  .sidepanel .rec-card { padding-right: var(--space-3); }
+  .sidepanel .navigation .button { padding-left: 14px; padding-right: 14px; }
 }

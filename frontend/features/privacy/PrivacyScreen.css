@@ -1,39 +1,52 @@
-.privacy-screen { margin-top: 22px; }
+.privacy-screen { margin-top: var(--space-6); }
 .privacy-notice {
-  margin: 12px 0 16px;
-  padding: 4px 14px 12px;
-  border: 1px solid var(--glass-border);
-  border-radius: 12px;
-  background: var(--glass-card);
-  font-size: 12.5px;
+  margin: var(--space-3) 0 var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  font-size: 13px;
 }
-.privacy-notice .privacy-demo { margin: 12px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--glass-surface); color: var(--text); font-size: 12px; }
-.privacy-notice h3 { margin: 12px 0 4px; font-size: 13px; }
-.privacy-notice ul { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.45; }
-.privacy-notice li + li { margin-top: 4px; }
-.privacy-notice strong { color: var(--text); }
+.privacy-notice .privacy-demo {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+.privacy-notice h3 { margin: var(--space-4) 0 var(--space-1); color: var(--accent); font-size: 13px; }
+.privacy-notice ul { margin: 0; padding-left: 18px; color: var(--ink-2); line-height: 1.5; }
+.privacy-notice li + li { margin-top: var(--space-1); }
+.privacy-notice strong { color: var(--ink); }
 .privacy-screen > .button { width: 100%; }
-.privacy-actions { display: flex; justify-content: space-between; gap: 8px; }
-.privacy-actions .button:last-child { color: #b42318; }
-:root[data-theme='dark'] .privacy-actions .button:last-child { color: #ff8a7a; }
+.privacy-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); }
+/* Delete my data: destructive, so outlined in the danger color. */
+.privacy-actions .button:last-child { border-color: var(--danger-line); background: var(--surface); color: var(--danger); }
+.privacy-actions .button:last-child:hover { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
 .screen .privacy-deleted {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--glass-surface);
-  color: var(--text);
-  font-size: 12px;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--success);
+  border-radius: var(--radius-sm);
+  background: var(--success-bg);
+  color: var(--ink);
+  font-size: var(--text-sm);
 }
 
 .privacy-link {
-  margin-top: 14px;
+  margin-top: var(--space-3);
   padding: 0;
   border: 0;
   background: none;
-  color: var(--subtle);
+  color: var(--accent);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
+  font-weight: 600;
   text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
-.privacy-link:focus-visible { outline: 2px solid var(--eyebrow); outline-offset: 2px; }
+.privacy-link:hover { color: var(--accent-hover); }

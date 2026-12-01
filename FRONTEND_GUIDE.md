@@ -4,7 +4,7 @@ This guide describes the frontend **as it exists in this repository** (branch `f
 
 **How to read the labels:** **Verified** means it was run and checked (how is stated). **Assumption** or **UNVERIFIED** means it wasn't, and says who can confirm.
 
-Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo mode (no backend)](#3-demo-mode-no-backend) · [4. Web app](#4-web-app) · [5. Layout](#5-find-your-way-around) · [6. How it fits together](#6-how-the-pieces-interact) · [7. Services](#7-services) · [8. Backend integration checklist](#8-backend-integration-checklist) · [9. Demo readiness and scripts](#9-demo-readiness) · [10. Team integration notes](#10-integration-notes-for-other-teams) · [11. Making changes](#11-make-a-frontend-change) · [12. Commands](#12-commands) · [13. Questions for the team](#13-questions-for-the-team) · [14. GitHub workflow](#14-github-workflow) · [15. Troubleshooting](#15-troubleshooting) · [16. Manual checks](#16-manual-checks-cant-be-automated-headless)
+Contents: [1. Status](#1-status) · [2. Get started](#2-get-started) · [3. Demo mode (no backend)](#3-demo-mode-no-backend) · [4. Web app](#4-web-app) · [5. Layout](#5-find-your-way-around) · [6. How it fits together](#6-how-the-pieces-interact) · [7. Services](#7-services) · [8. Backend integration checklist](#8-backend-integration-checklist) · [9. Demo readiness and scripts](#9-demo-readiness) · [10. Team integration notes](#10-integration-notes-for-other-teams) · [11. Making changes](#11-make-a-frontend-change) · [12. Commands](#12-commands) · [13. Questions for the team](#13-questions-for-the-team) · [14. GitHub workflow](#14-github-workflow) · [15. Troubleshooting](#15-troubleshooting) · [16. Manual checks](#16-manual-checks-cant-be-automated-headless) · [17. Theme and design tokens](#17-theme-and-design-tokens)
 
 ## 1. Status
 
@@ -138,6 +138,10 @@ WXT_MOCK_SCENARIO=full_analysis
 
 ## 4. Web app
 
+**Layout:** a rounded pill top nav (Matchob mark; sections **Resumes**, **Job analysis**, **Accepted suggestions**, **Privacy & data**; demo tag, sign-in and theme on the right). The first step is a landing page on a garnet hero: headline, two pill buttons ("Get started", "See how it works"), floating stat cards and a **suggestion status donut**. The other steps sit in a white card next to the step list (a scrolling row on phones). The privacy notice and Create profile appear as white cards on the hero. The profile gate still comes before the landing.
+
+**Landing numbers are real local state only** ([`web/useLocalStats.ts`](frontend/web/useLocalStats.ts)): resumes in the vault (the resume list), the current job title (the draft), and suggestions accepted plus the donut (the stored result and its saved decisions, read through [`reviewSnapshot.ts`](frontend/features/suggestions/reviewSnapshot.ts), the same path and accept rules the review screen uses). Anything unavailable shows "—" with a note, and the donut has an empty state. Results from sample data are tagged "Sample data". The landing copy describes what Matchob does (labels, asks you to confirm, blocks unsupported claims as written) without absolute promises.
+
 Same screens as the extension popup in a wider layout:
 - privacy notice
 - create profile
@@ -172,25 +176,26 @@ Until sign-in exists, `resumeApi.ts` refuses non-localhost API hosts.
 ```text
 frontend/
 ├── entrypoints/          # extension only
-│   ├── popup/            # mounts ExtensionFlowApp (surface="popup"); style.css: shared styles + theme variables
+│   ├── popup/            # mounts ExtensionFlowApp (surface="popup"); style.css: popup/side panel frame (header band)
 │   ├── sidepanel/        # mounts ExtensionFlowApp (surface="sidepanel")
 │   ├── resume-preview/   # PDF preview tab
 │   ├── background.ts     # service worker: applies the "Open Matchob in" preference to the toolbar icon
 │   └── autofill-scan.ts  # injected into a job page on click
-├── web/                  # web app only: index.html, resume-preview.html, WebApp.tsx, web.css
+├── web/                  # web app only: WebApp.tsx (pill nav, steps), WebLanding.tsx (hero), StatusDonut.tsx, useLocalStats.ts, web.css
+├── styles/               # theme.css (design tokens, §17) and components.css (shared component styles); every surface loads both
 ├── platform/             # the ONLY place for browser-specific code
 │   ├── types.ts          # Platform interface (storage, preview, clipboard, auth, capabilities)
 │   ├── extension.ts      # wxt/browser implementation (aliased as @platform by WXT)
 │   ├── web.ts            # localStorage/sessionStorage/window.open (aliased by vite.web.config.ts)
 │   ├── surfacePreference.ts # extension only: read/apply "Open Matchob in" (action.setPopup + sidePanel.setPanelBehavior)
 │   └── auth/             # AuthAdapter; webCognito.ts (stub, off); extensionStub.ts
-├── components/           # AppLayout, Button, ThemeToggle
+├── components/           # AppLayout (header band), Button, BrandMark (SVG mark), StepProgress, ThemeToggle
 ├── pages/                # flow screens
 ├── features/
 │   ├── flow/             # extension only: ExtensionFlowApp (one flow for popup + side panel), SurfacePreference
 │   ├── resumes/          # Vault, upload, tags/rename, delete, preview/download
 │   ├── profile/          # ProfileGate + CreateProfileScreen
-│   ├── suggestions/      # review, reviewLogic.ts (rules + saved decisions), AcceptedSummary, SampleDataNotice
+│   ├── suggestions/      # review, reviewLogic.ts (rules + saved decisions), reviewSnapshot.ts (storage keys; SAFETY-CRITICAL), KindIcon, AcceptedSummary, SampleDataNotice
 │   ├── autofill/         # side panel UI (extension only)
 │   └── privacy/          # notice + delete my data
 ├── services/             # network/data access, mock and real (§7)
@@ -288,7 +293,7 @@ flowchart LR
 
 **Fallback:** in api mode, if the call fails for any reason except being cancelled (network, any error status, wrong shape, URL not set), the screen shows `fixtures/suggestions/suggestions.json` under **"Sample data, live suggestions unavailable"**, with the actual error and **Try live again**. A fallback is never stored, so the next visit retries live. Its decisions are kept under a separate "sample" key, and the Accepted summary warns "Sample data: … Don't paste them into it."
 
-**Saved state:** the stored result records where it came from (`live` or `sample`) and is re-checked on load. Older formats, stored fallbacks and a "live" entry carrying labels are discarded and fetched again. Saved decisions are keyed by the request plus the suggestions, so a changed suggestion starts fresh. `restoreDecisions()` re-applies every accept rule, so a saved "accepted" without the box goes back to pending.
+**Saved state:** the stored result records where it came from (`live` or `sample`) and is re-checked on load. Older formats, stored fallbacks and a "live" entry carrying labels are discarded and fetched again. Saved decisions are keyed by the request plus the suggestions, so a changed suggestion starts fresh. `restoreDecisions()` re-applies every accept rule, so a saved "accepted" without the box goes back to pending. The storage keys live in [`reviewSnapshot.ts`](frontend/features/suggestions/reviewSnapshot.ts), shared by the review screen and the web donut. Tests pin the key formats, because changing one orphans saved data.
 
 ## 8. Backend integration checklist
 
@@ -421,8 +426,8 @@ Run steps 1–5, 7, 8 and 12 from the extension script. Step 5: Next stays disab
 ## 11. Make a frontend change
 
 1. **Browser features** (storage, tabs, clipboard, auth): add them to the `Platform` interface and implement both `platform/extension.ts` and `platform/web.ts`. Never import `wxt/browser` elsewhere.
-2. **Component:** typed props, named export. `Button` spreads props after its own `className`, so don't pass `className` to it.
-3. **New screen in the flow:** add it to `popupPages` in [`App.tsx`](frontend/entrypoints/popup/App.tsx), to `steps` in [`web/WebApp.tsx`](frontend/web/WebApp.tsx), and a label in [`flow.ts`](frontend/utils/flow.ts), in the same order.
+2. **Component:** typed props, named export. `Button` spreads props after its own `className`, so don't pass `className` to it. Style it with the tokens in `styles/theme.css` (§17), never raw colors.
+3. **New screen in the flow:** add it to `stepsFor()` in [`ExtensionFlowApp.tsx`](frontend/features/flow/ExtensionFlowApp.tsx), to `steps` in [`web/WebApp.tsx`](frontend/web/WebApp.tsx), and a label in [`flow.ts`](frontend/utils/flow.ts), in the same order.
 4. **Server data:** add a function to the matching service, with **both** a real and a mock implementation. Validate responses, return friendly errors, and handle loading, empty and error states.
 5. **Check:** `npm run check`, `npm run build`, `npm run build:web`, then load the extension and click through.
 
@@ -513,3 +518,71 @@ Use a normal (not headless) Chrome window. Build with `npm run build` (or `build
 **C. Popup → side panel at the same step** (also automated; worth seeing once)
 1. In the popup, go to **Job description** and type a title.
 2. Click **Open in side panel**. **Expected:** the popup closes, and the side panel opens on "Job description · 4 of 7" with your title.
+
+## 17. Theme and design tokens
+
+One theme for the web app, popup and side panel: FSU **Garnet `#782F40`** and **Gold `#CEB888`**, with white, near-black and soft tints. All tokens are CSS custom properties in [`frontend/styles/theme.css`](frontend/styles/theme.css). [`styles/components.css`](frontend/styles/components.css) imports it, and every surface loads that file (popup and side panel through `entrypoints/popup/style.css`, web through `web/main.tsx`). There are no web fonts, UI kits or icon packages: system font stacks, inline SVG and plain CSS only.
+
+### Tokens
+
+| Group | Tokens | Notes |
+| --- | --- | --- |
+| Palette | `--garnet`, `--garnet-500/700/800/900`, `--garnet-50/100`, `--gold`, `--gold-300/100/50`, `--near-black`, `--white` | Fixed in both themes. Use the semantic tokens below in components |
+| Surfaces | `--surface` (cards), `--surface-page`, `--surface-sunken` (wells, confirm rows), `--surface-raised` (menus, dialogs), `--line`, `--line-strong` | Redefined for dark mode |
+| Text | `--ink`, `--ink-2` (secondary), `--ink-3` (captions) | All pass AA on every surface |
+| Accent | `--accent` (links, eyebrows, active states), `--accent-hover`, `--accent-tint`, `--accent-tint-strong`, `--on-accent`, `--primary-bg`, `--primary-bg-hover` | Garnet in light mode; light garnet text and `--garnet-500` buttons in dark mode |
+| Status | `--success`, `--warning`, `--danger`, `--neutral`, each with `-bg` and `-line` | Review labels: Supported = success, Needs Confirmation / Check before accepting = warning, Unsupported = danger, Missing = neutral |
+| Highlight | `--mark-bg`, `--mark-ink` | Evidence highlighting (gold tint, garnet text) |
+| Gradients | `--grad-hero` (web landing), `--grad-band` (popup/side panel header), `--glow-gold` | |
+| Spacing | `--space-1` … `--space-9` | 4, 8, 12, 16, 20, 24, 32, 48, 72 px |
+| Radii | `--radius-sm` 8, `--radius-md` 12, `--radius-lg` 16, `--radius-xl` 24, `--radius-pill` | Large cards 16–24; controls are pills |
+| Shadows | `--shadow-1` … `--shadow-3` | Soft, layered, warm |
+| Type | `--font-sans` (system), `--font-serif` (`ui-serif, Georgia, serif`), `--text-xs` … `--text-3xl`, `--leading`, `--leading-tight` | `.serif-accent` gives the italic serif accent word in headlines |
+| Focus | `--focus` (garnet in light, gold in dark), `--focus-ring` | Every interactive element has a visible `:focus-visible` outline |
+| Motion | `--ease`, `--dur-fast`, `--dur` | `prefers-reduced-motion: reduce` turns animations and transitions off |
+
+### Using them
+
+- **Colors:** use semantic tokens (`var(--surface)`, `var(--ink-2)`, `var(--accent)`), never hex values, so dark mode works by redefining tokens. The only fixed colors in components are white text on garnet and the delete button's red (`#a43b2f`, white text 6.5:1 in both themes).
+- **Gold is never text on a light background** (1.94:1, fails). On light surfaces, text and links use `--accent` (garnet). Use gold for accents, rules, glows, the mark, and text on garnet or near-black only.
+- **Shared classes** in `components.css`: `.button` (primary pill) and `.button-secondary` (outline pill), with hover, focus and disabled states; `.card`; `.notice`, `.notice--warn` and `.notice--danger`; `.step-progress` (React: `components/StepProgress.tsx`); form fields (inputs, selects and textareas inside the existing form classes get the shared look, `aria-invalid="true"` shows the error state); `.serif-accent`; `.eyebrow`.
+- **Review labels never rely on color alone.** Each kind has its own icon ([`KindIcon.tsx`](frontend/features/suggestions/KindIcon.tsx): check, exclamation, slashed circle, dash, question mark), its text label, and its color. The blocked reason sits directly above Accept / Edit / Reject.
+- **Popup and side panel** share [`AppLayout`](frontend/components/AppLayout.tsx): a slim `--grad-band` header (mark, name, step progress, Open in side panel, theme toggle) over a light content area. The popup is 360px wide with no horizontal scroll. The side panel is fluid, with content capped at 600px.
+- **Dark mode:** the existing theme toggle sets `data-theme="dark"` on `<html>`; `theme.css` redefines the semantic tokens under `:root[data-theme='dark']`.
+
+### Contrast (WCAG 2.x, computed)
+
+| Text | Background | Ratio | Use | Result |
+| --- | --- | --- | --- | --- |
+| `#ffffff` | `#782f40` | 9.21:1 | White on garnet: primary buttons, header band | pass (≥4.5) |
+| `#782f40` | `#ffffff` | 9.21:1 | Garnet (--accent) text on white | pass (≥4.5) |
+| `#782f40` | `#faf7f5` | 8.64:1 | Garnet text on --surface-page | pass (≥4.5) |
+| `#ceb888` | `#782f40` | 4.75:1 | Gold on garnet: header accents | pass (≥4.5) |
+| `#ceb888` | `#1a1014` | 9.61:1 | Gold on near-black: hero accent word | pass (≥4.5) |
+| `#2a0f18` | `#ceb888` | 9.18:1 | --garnet-900 on gold: hero primary button, Open in side panel | pass (≥4.5) |
+| `#1d1418` | `#ffffff` | 18.02:1 | --ink on white | pass (≥4.5) |
+| `#4f4347` | `#ffffff` | 9.43:1 | --ink-2 on white | pass (≥4.5) |
+| `#685b60` | `#ffffff` | 6.45:1 | --ink-3 on white | pass (≥4.5) |
+| `#685b60` | `#f4eeeb` | 5.62:1 | --ink-3 on --surface-sunken | pass (≥4.5) |
+| `#2f6b3a` | `#e9f3eb` | 5.63:1 | --success on --success-bg (Supported badge) | pass (≥4.5) |
+| `#7a4f00` | `#fbf1dc` | 6.35:1 | --warning on --warning-bg (Needs Confirmation, Check before accepting, sample notice) | pass (≥4.5) |
+| `#a43b2f` | `#fbe9e6` | 5.52:1 | --danger on --danger-bg (Unsupported badge) | pass (≥4.5) |
+| `#a43b2f` | `#ffffff` | 6.47:1 | --danger text on white (blocked reason, errors) | pass (≥4.5) |
+| `#4f4a44` | `#efeae6` | 7.34:1 | --neutral on --neutral-bg (Missing badge) | pass (≥4.5) |
+| `#782f40` | `#f3e4c4` | 7.33:1 | --mark-ink on --mark-bg (highlighted evidence) | pass (≥4.5) |
+| `#ffffff` | `#a43b2f` | 6.47:1 | White on the delete button | pass (≥4.5) |
+| `#f6f1ee` | `#1c1517` | 16.03:1 | Dark: --ink on --surface | pass (≥4.5) |
+| `#b0a4a0` | `#120d0f` | 7.95:1 | Dark: --ink-3 on --surface-page | pass (≥4.5) |
+| `#e8aebb` | `#1c1517` | 9.58:1 | Dark: --accent on --surface | pass (≥4.5) |
+| `#ffffff` | `#9a4258` | 6.37:1 | Dark: white on --primary-bg | pass (≥4.5) |
+| `#f0c46a` | `#1c1517` | 10.96:1 | Dark: --warning on --surface | pass (≥4.5) |
+| `#ffa294` | `#1c1517` | 9.28:1 | Dark: --danger on --surface | pass (≥4.5) |
+| `#ceb888` | `#ffffff` | 1.94:1 | Gold text on white (NOT USED) | **FAIL** (<4.5) |
+
+Focus outlines (non-text, need 3:1): garnet on white 9.21:1, gold on the garnet band 4.75:1, gold on dark surfaces 9.27:1.
+
+### Checks for a visual change
+
+- `npm run check`, `npm test`, `npm run build`, `npm run build:mock`, `npm run build:web`.
+- Look at the popup at 360px, the side panel at about 300px and 900px, and the web app at phone, tablet and desktop widths, with no horizontal scroll. The redesign was checked this way with a headless-Chrome screenshot and overflow script, which isn't in the repo.
+

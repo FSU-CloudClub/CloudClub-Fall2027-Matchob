@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { platform } from '@platform';
 import { WebApp } from './WebApp';
-import '../entrypoints/popup/style.css';
+import '../styles/components.css';
 import './web.css';
 
 async function start() {

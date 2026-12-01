@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ResumePreviewDownload } from '../features/resumes/ResumePreviewDownload';
-import '../entrypoints/popup/style.css';
+import '../styles/components.css';
 import '../features/resumes/ResumeVault.css';
 import '../entrypoints/resume-preview/style.css';
 
