@@ -43,7 +43,8 @@ export default defineConfig({
           '/live-suggestions': {
             target: proxyTarget,
             changeOrigin: true,
-            rewrite: (path) => path.replace(/^\/live-suggestions/, new URL(proxyTarget).pathname.replace(/\/$/, '')),
+            // The target's own path (/dev) is kept by the proxy; only drop our prefix.
+            rewrite: (path) => path.replace(/^\/live-suggestions/, ''),
           },
         }
       : undefined,
