@@ -1,3 +1,4 @@
+import { platform } from '@platform';
 import type { SuggestionsRequest } from '../types/analysis';
 import { parseFixture, type ReviewData, type SuggestionsResult } from '../types/review';
 import { parseSuggestions } from '../types/suggestions';
@@ -89,16 +90,22 @@ type RealOptions = {
   baseUrl: string | undefined;
   localUser?: string;
   fetchImpl?: typeof fetch;
+  /** Cognito ID token source. Set only when sign-in is enabled; absent in tests. */
+  getIdToken?: () => Promise<string | null>;
 };
 
 /** The live call alone: returns the parsed reply or throws a user-facing message. */
-async function callSuggestions(request: SuggestionsRequest | null, { baseUrl, localUser, fetchImpl = fetch }: RealOptions, signal?: AbortSignal) {
+async function callSuggestions(request: SuggestionsRequest | null, { baseUrl, localUser, fetchImpl = fetch, getIdToken }: RealOptions, signal?: AbortSignal) {
   if (!request) throw new Error('Add a job description before asking for suggestions.');
   const base = (baseUrl || '').replace(/\/$/, '');
   if (!base) throw new Error('WXT_SUGGESTIONS_API_URL is not set.');
   let host: string;
   try { host = new URL(base).hostname; } catch { throw new Error('WXT_SUGGESTIONS_API_URL is not a valid URL.'); }
   const isLocal = ['localhost', '127.0.0.1'].includes(host);
+  // With sign-in on, every call carries the Cognito ID token (API Gateway's authorizer
+  // checks it). That includes the dev:web proxy on localhost, which forwards it as is.
+  const token = getIdToken ? await getIdToken() : null;
+  if (getIdToken && !token) throw new Error('Please sign in again.');
 
   let response: Response;
   try {
@@ -106,8 +113,7 @@ async function callSuggestions(request: SuggestionsRequest | null, { baseUrl, lo
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        // TODO(auth, task 9): send the Cognito ID token for remote hosts.
-        ...(isLocal ? { 'X-Local-User': localUser || '12345' } : {}),
+        ...(token ? { Authorization: token } : isLocal ? { 'X-Local-User': localUser || '12345' } : {}),
       },
       body: JSON.stringify(request),
       // API Gateway stops at 29 s; give it a little longer to return its own 504.
@@ -150,5 +156,9 @@ export function createRealSuggestionsApi(options: RealOptions): SuggestionsApi {
 const env = import.meta.env;
 
 export const suggestionsApi: SuggestionsApi = env.WXT_SUGGESTIONS_MODE === 'api'
-  ? createRealSuggestionsApi({ baseUrl: env.WXT_SUGGESTIONS_API_URL, localUser: env.WXT_LOCAL_USER })
+  ? createRealSuggestionsApi({
+    baseUrl: env.WXT_SUGGESTIONS_API_URL,
+    localUser: env.WXT_LOCAL_USER,
+    getIdToken: platform.auth.enabled ? () => platform.auth.getIdToken() : undefined,
+  })
   : createMockSuggestionsApi({ defaultScenario: isMockScenario(env.WXT_MOCK_SCENARIO) ? env.WXT_MOCK_SCENARIO : DEFAULT_SCENARIO });

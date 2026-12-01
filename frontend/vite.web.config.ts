@@ -1,12 +1,18 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
 // Web app build (npm run dev:web / build:web). Separate from WXT's extension build.
 // '@platform' points at the web implementation, so no chrome.* or wxt/browser code
 // is bundled. Output: .output/web/ (WXT only cleans .output/chrome-mv3/).
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+// Dev only: API Gateway sends no CORS headers, so the browser can't call it from
+// localhost:5175. When WXT_SUGGESTIONS_PROXY_TARGET is set (the deployed SuggestionsApiUrl),
+// /live-suggestions/* is forwarded there by this dev server, Authorization header included.
+// Point WXT_SUGGESTIONS_API_URL at http://localhost:5175/live-suggestions to use it.
+const proxyTarget = loadEnv('development', here('.'), 'WXT_').WXT_SUGGESTIONS_PROXY_TARGET;
 
 export default defineConfig({
   root: here('./web'),
@@ -32,6 +38,15 @@ export default defineConfig({
     strictPort: true,
     // Shared code imports ../data and ../ai/fixtures.
     fs: { allow: [here('..')] },
+    proxy: proxyTarget
+      ? {
+          '/live-suggestions': {
+            target: proxyTarget,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/live-suggestions/, new URL(proxyTarget).pathname.replace(/\/$/, '')),
+          },
+        }
+      : undefined,
   },
   preview: { port: 5175, strictPort: true },
   build: {
