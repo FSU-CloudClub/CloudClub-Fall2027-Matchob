@@ -36,6 +36,11 @@ export function isMockScenario(value: unknown): value is MockScenario {
   return typeof value === 'string' && (MOCK_SCENARIOS as readonly string[]).includes(value);
 }
 
+/** Hidden QA controls must not leave an old sample/error choice active in the demo. */
+export function selectedMockScenario(value: unknown, showTestControls: boolean): MockScenario | undefined {
+  return showTestControls && isMockScenario(value) ? value : undefined;
+}
+
 // Lazy so fixture JSON is only loaded when used.
 const unlabeledFixtures = import.meta.glob('../fixtures/suggestions/*.json', { import: 'default' });
 const labeledFixtures = import.meta.glob('../../ai/fixtures/mock_responses/*.json', { import: 'default' });

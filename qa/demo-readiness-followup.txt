@@ -1,5 +1,15 @@
 MATCHOB QA FOLLOW-UP — DECEMBER 1, 2026
 
+SEPARATE FRONTEND FOLLOW-UP
+Four frontend fixes are restored in a separate commit over the cleaned safety
+branch: web privacy access before profile creation without losing form drafts;
+resume selector follows the active PDF; required job description blocks forward
+navigation; QA scenario picker is hidden unless WXT_SHOW_TEST_CONTROLS=true and
+stored picker choices are ignored while hidden. Sample warnings remain visible.
+This does not change the base branch's routing, Cognito adapters or API contracts.
+113 frontend tests, TypeScript, web build and mock extension build pass together.
+Real browser sign-in with the new auth flow still needs manual verification.
+
 SCOPE
 Replayed on demo-deploy e19a1d1, with main 12489d7 integrated locally.
 Keeps the guardrail rule, prompt/policy documentation, regression tests, matching
@@ -96,11 +106,10 @@ of the newer demo-deploy authentication and age-removal changes.
   retained job text and sample results. Duplicate screenshots count as one run.
 
 LOCAL-ONLY WORK HELD OUT OF THIS BRANCH
-Custom API routing/proxy modules and environment examples; privacy-before-profile
-UI fix; required job-description UI rule; active resume-selector synchronization;
-hidden QA picker and saved-picker behavior. These remain backed up locally for
-separate review. Their earlier tests do not imply this narrower branch includes
-those fixes. No local configuration or generated output should be merged.
+Custom API routing/proxy modules, environment examples, generated output and
+machine-specific launch/testing scripts remain outside the tracked changes.
+The four frontend fixes listed above are separate product changes, restored only
+after the safety/routing cleanup. No local configuration should be merged.
 
 STILL REQUIRED
 Test the latest branch in the actual web app and extension using the existing

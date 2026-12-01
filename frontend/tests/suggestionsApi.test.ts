@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FALLBACK_SCENARIO, createMockSuggestionsApi, createRealSuggestionsApi, loadFixture } from '../services/suggestionsApi';
+import { FALLBACK_SCENARIO, createMockSuggestionsApi, createRealSuggestionsApi, loadFixture, selectedMockScenario } from '../services/suggestionsApi';
 
 const request = { resumeText: 'Alex Rivera', jobDescription: { title: 'Intern', text: 'Python' } };
 const BASE = 'https://api.example.test/dev';
@@ -9,6 +9,15 @@ function jsonResponse(status: number, body: unknown) {
 }
 
 describe('mock mode', () => {
+  it.each(['error', 'full_analysis', 'unsupported'])('ignores stored %s when test controls are hidden', (scenario) => {
+    expect(selectedMockScenario(scenario, false)).toBeUndefined();
+  });
+
+  it('allows known QA choices only when test controls are explicitly enabled', () => {
+    expect(selectedMockScenario('error', true)).toBe('error');
+    expect(selectedMockScenario('full_analysis', true)).toBe('full_analysis');
+    expect(selectedMockScenario('unknown', true)).toBeUndefined();
+  });
   it('defaults to the new-shape fixture, marked as sample data', async () => {
     const result = await createMockSuggestionsApi({ delayMs: 0 }).getSuggestions(null);
     expect(result.origin).toBe('sample');

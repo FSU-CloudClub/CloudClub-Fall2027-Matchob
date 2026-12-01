@@ -112,10 +112,11 @@ function WebFlow({ authError }: { authError?: string }) {
             </ol>
           </nav>
           <main className="web-main">
-            <ProfileGate>
-              {showPrivacy ? (
-                <PrivacyScreen mode="manage" onClose={() => setShowPrivacy(false)} />
-              ) : (
+            {showPrivacy && <PrivacyScreen mode="manage" onClose={() => setShowPrivacy(false)} />}
+            {/* Privacy stays available before profile creation or when profile loading fails.
+                Keep the form mounted so viewing the notice does not discard its draft. */}
+            <div hidden={showPrivacy}>
+              <ProfileGate>
                 <>
                   <Screen />
                   <div className="navigation">
@@ -129,8 +130,8 @@ function WebFlow({ authError }: { authError?: string }) {
                   {blocked && <p id="nav-blocked" className="panel-error">{blocked}</p>}
                   <p className="step-label">{steps[step]?.label} · {step + 1} of {steps.length}</p>
                 </>
-              )}
-            </ProfileGate>
+              </ProfileGate>
+            </div>
           </main>
         </div>
       </div>

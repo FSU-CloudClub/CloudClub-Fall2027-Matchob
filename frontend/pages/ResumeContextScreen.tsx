@@ -19,6 +19,11 @@ export function ResumeContextScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
+  // Upload and session restore can already have chosen a resume before this screen opens.
+  useEffect(() => {
+    setSelectedId(resume?.source.resumeId ?? '');
+  }, [resume?.source.resumeId]);
+
   useEffect(() => {
     let active = true;
     resumeApi.getResumes()

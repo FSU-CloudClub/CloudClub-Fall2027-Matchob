@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { jobTitleError } from '../utils/flow';
+import { jobDescriptionError, jobTitleError } from '../utils/flow';
 import { LIMITS, useFlow } from '../utils/flowState';
 import './flowInputs.css';
 
@@ -9,7 +9,9 @@ export function JobDescriptionScreen() {
   const { jobDescription, setJobDescription } = useFlow();
   // Show the title error once the user has left the field, not before they've typed.
   const [titleTouched, setTitleTouched] = useState(false);
+  const [descriptionTouched, setDescriptionTouched] = useState(false);
   const titleError = titleTouched ? jobTitleError(jobDescription.title) : null;
+  const descriptionError = descriptionTouched ? jobDescriptionError(jobDescription.text) : null;
 
   return (
     <section className="screen flow-input" aria-labelledby="jd-title">
@@ -45,8 +47,13 @@ export function JobDescriptionScreen() {
           rows={8}
           value={jobDescription.text}
           maxLength={LIMITS.jobText}
+          required
+          aria-invalid={descriptionError ? true : undefined}
+          aria-describedby={descriptionError ? 'jd-description-error' : undefined}
           onChange={(event) => setJobDescription({ text: event.target.value })}
+          onBlur={() => setDescriptionTouched(true)}
         />
+        {descriptionError && <small id="jd-description-error" className="flow-field-error">{descriptionError}</small>}
         <small>{jobDescription.text.length.toLocaleString()} / {LIMITS.jobText.toLocaleString()}</small>
       </label>
     </section>
