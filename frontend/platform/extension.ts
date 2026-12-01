@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { extensionAuth } from './auth/extensionStub';
+import { extensionAuth } from './auth/extensionCognito';
 import { OPEN_IN_KEY, applyDefaultSurface, readDefaultSurface } from './surfacePreference';
 import { copyTextToClipboard, createLocalStore, type Platform, type SessionStore, type Surfaces } from './types';
 
@@ -76,5 +76,5 @@ export const platform: Platform = {
     await browser.tabs.create({ url: url.href });
   },
   copyText: copyTextToClipboard,
-  auth: extensionAuth,
+  auth: extensionAuth(),
 };

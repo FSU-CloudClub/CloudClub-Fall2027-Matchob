@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { platform } from '@platform';
 import { AppLayout } from '../../components/AppLayout';
+import { AuthControls } from '../../components/AuthControls';
 import { Button } from '../../components/Button';
 import { AutoFillReviewScreen } from '../../pages/AutoFillReviewScreen';
 import { JobDescriptionScreen } from '../../pages/JobDescriptionScreen';
@@ -8,6 +9,7 @@ import { LandingScreen } from '../../pages/LandingScreen';
 import { RecommendationReviewScreen } from '../../pages/RecommendationReviewScreen';
 import { ResumeContextScreen } from '../../pages/ResumeContextScreen';
 import { SupportingContextScreen } from '../../pages/SupportingContextScreen';
+import { useAuthSession } from '../../utils/authSession';
 import { flowSteps, stepBlockedReason } from '../../utils/flow';
 import { FlowProvider, useFlow } from '../../utils/flowState';
 import { hasAcceptedPrivacy, subscribePrivacy } from '../../utils/privacy';
@@ -59,6 +61,7 @@ function FlowBody({ surface }: { surface: ExtensionSurface }) {
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [panelError, setPanelError] = useState<string | null>(null);
   const canUsePanel = surface === 'popup' && platform.capabilities.sidePanel && platform.surfaces !== null;
+  const session = useAuthSession();
 
   // The other surface accepted the notice, or deleted the data.
   useEffect(() => subscribePrivacy(setAccepted), []);
@@ -81,9 +84,12 @@ function FlowBody({ surface }: { surface: ExtensionSurface }) {
 
   const steps = stepsFor(surface, () => openInSidePanel(AUTOFILL_STEP));
   const Screen = steps[step]?.Screen ?? LandingScreen;
-  const headerAction = canUsePanel
-    ? <button type="button" className="open-panel" onClick={() => openInSidePanel()} title="Open Matchob in the side panel at this step">Open in side panel</button>
-    : null;
+  const headerAction = (
+    <>
+      {canUsePanel && <button type="button" className="open-panel" onClick={() => openInSidePanel()} title="Open Matchob in the side panel at this step">Open in side panel</button>}
+      <AuthControls session={session} compact />
+    </>
+  );
 
   if (!accepted) {
     const justDeleted = new URLSearchParams(window.location.search).has('deleted');

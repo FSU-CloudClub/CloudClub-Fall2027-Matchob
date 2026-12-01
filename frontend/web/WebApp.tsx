@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { platform } from '@platform';
+import { AuthControls } from '../components/AuthControls';
 import { Button } from '../components/Button';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { PrivacyScreen } from '../features/privacy/PrivacyScreen';
@@ -40,20 +40,7 @@ const steps: Array<{ label: string; Screen: ComponentType }> = [
   { label: flowSteps[6], Screen: ExtensionOnlyScreen },
 ];
 
-export function AuthControls({ session }: { session: AuthSession }) {
-  if (session.status === 'signedIn') {
-    return (
-      <>
-        <span className="web-signed-in" title="Signed in with Amazon Cognito">Signed in{session.email ? ` as ${session.email}` : ''}</span>
-        <Button variant="secondary" onClick={() => void platform.auth.signOut()}>Sign out</Button>
-      </>
-    );
-  }
-  if (session.status === 'signedOut') {
-    return <Button variant="secondary" onClick={() => void platform.auth.signIn()}>Sign in</Button>;
-  }
-  return null;
-}
+export { AuthControls };
 
 function WebHeader({ onPrivacy, session }: { onPrivacy?: () => void; session: AuthSession }) {
   return (

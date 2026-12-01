@@ -2,7 +2,7 @@ import { platform } from '@platform';
 import { Button } from '../../components/Button';
 import type { AuthSession } from '../../utils/authSession';
 
-export const SIGN_IN_NOTICE = 'Live AI suggestions need sign-in. Your resume and profile stay in this browser.';
+export const SIGN_IN_NOTICE = 'Live AI suggestions need sign-in.';
 
 /** Guest by default: shown on the review step only when sign-in is on and nobody is signed in. */
 export function SignInNotice({ session }: { session: AuthSession }) {

@@ -18,14 +18,28 @@ export default defineConfig({
   manifest: ({ mode }) => ({
     name: 'Matchob',
     ...(mode === 'mock' ? {} : { key: EXTENSION_KEY }),
-    host_permissions: ['http://localhost/*', 'http://127.0.0.1/*'],
+    // localhost: the local backend (backend/SAMproject/dev.py) and S3Mock.
+    // Deployed backend (not the mock build): the three API Gateway APIs (they send no CORS
+    // headers, so the extension needs host access to call them), Cognito's token endpoint,
+    // and S3 presigned uploads and downloads.
+    host_permissions: [
+      'http://localhost/*',
+      'http://127.0.0.1/*',
+      ...(mode === 'mock' ? [] : [
+        'https://*.execute-api.us-east-1.amazonaws.com/*',
+        'https://*.amazoncognito.com/*',
+        'https://*.s3.amazonaws.com/*',
+        'https://*.s3.us-east-1.amazonaws.com/*',
+      ]),
+    ],
     description: 'AI-powered resume tailoring',
     // storage: chrome.storage.session keeps the parsed resume in memory while the
     //   popup is closed.
     // activeTab + scripting (from the Nick_fogarty branch): autofill injects a script
     //   into the current tab only after the user clicks Matchob. No content scripts
     //   are registered, and there's no <all_urls> or tabs permission.
-    permissions: ['storage', 'activeTab', 'scripting'],
+    // identity (not the mock build): chrome.identity.launchWebAuthFlow for Cognito sign-in.
+    permissions: ['storage', 'activeTab', 'scripting', ...(mode === 'mock' ? [] : ['identity'])],
   }),
   vite: () => ({
     resolve: {

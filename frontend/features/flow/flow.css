@@ -1,4 +1,4 @@
-.brand .header-actions { display: inline-flex; align-items: center; margin-left: auto; }
+.brand .header-actions { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .brand .header-actions + .theme-toggle { margin-left: 6px; }
 
 .open-panel {

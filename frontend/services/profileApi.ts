@@ -1,7 +1,7 @@
 import { backendMode } from './config';
 import { MockNotFound, mockClear, mockGet, mockSet } from './mockStore';
 import { validateProfileInput, type Profile, type ProfileInput } from './profileValidation';
-import { request } from './resumeApi';
+import { request as httpRequest } from './http';
 
 // Profile: backend/SAMproject/src/dynamodb-pipeline and docs/general/api-contracts.md.
 export { YEARS, validateProfileInput } from './profileValidation';
@@ -21,6 +21,8 @@ export interface ProfileApi {
   /** Deletes the profile and every stored resume. */
   deleteProfile(): Promise<DeleteProfileResult>;
 }
+
+const request = <T>(path: string, method?: string, body?: unknown) => httpRequest<T>('profile', path, method, body);
 
 const realProfileApi: ProfileApi = {
   async getProfile() {
